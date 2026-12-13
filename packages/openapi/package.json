@@ -1,0 +1,43 @@
+{
+    "name": "@zarel-ai/openapi",
+    "version": "0.1.0",
+    "description": "The engine's OpenAPI documents (the platform surface, the runtime plane and the contract plane), published so a consumer pins them like any other engine artifact.",
+    "license": "MIT",
+    "author": {
+        "name": "Nicolas Moreno",
+        "url": "https://zarel.ai"
+    },
+    "homepage": "https://zarel.ai",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Zarel-AI/zarel-openapi.git",
+        "directory": "packages/openapi"
+    },
+    "keywords": [
+        "openapi",
+        "zarel"
+    ],
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "engines": {
+        "node": ">=22.12.0"
+    },
+    "publishConfig": {
+        "access": "public"
+    },
+    "scripts": {
+        "prepack": "npm run build",
+        "build": "node build.mjs",
+        "test": "jest"
+    },
+    "devDependencies": {
+        "@types/jest": "^30.0.0",
+        "@types/node": "^24.19.4",
+        "jest": "^30.2.0",
+        "ts-jest": "^29.4.9",
+        "typescript": "^6.0.3"
+    }
+}

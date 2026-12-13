@@ -1,0 +1,17 @@
+// Typechecks this package's TEST files, which `tsconfig.json` leaves out. Written out in full: a public repository's
+// package extends nothing outside its root. `jest.config.js` points ts-jest at this program, so the tests that run are the
+// tests that are checked.
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noEmit": true,
+        "rootDir": ".",
+        "types": ["jest", "node"]
+    },
+    "include": [
+        "tests/**/*"
+    ],
+    "exclude": [
+        "node_modules"
+    ]
+}

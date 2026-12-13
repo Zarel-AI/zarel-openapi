@@ -1,0 +1,2377 @@
+# Platform Lifecycle Surface — OpenAPI fragment
+#
+# This fragment is merged into docs/api/openapi-v1.yaml during Phase 2.
+# It defines the platform lifecycle surface.
+#
+# Host: platform.zarel.local (dev) / platform.zarel.ai (prod)
+#
+# ADR-0148 phase 5 (D-11, D-12) — platform-api listens twice, and a listener is a credential:
+#   - PUBLIC (behind the nginx edge on `platform.<base>/v1/`, the platform console's): an operator's
+#     token only (`OperatorBearerAuth`). Each operation is of a class — read, reversible,
+#     destructive or machine — and an operator reaches it by their platform roles in the
+#     provisioning tenant, read on every request: `platform_operator` reads and reverses,
+#     `platform_admin` also destroys, and no person reaches a machine operation (403). An
+#     operation an operator can reach lists `OperatorBearerAuth` in its `security`; the machine
+#     operations list `PlatformBearerAuth` and `PlatformClientBearerAuth`: the machine token's holder
+#     and a platform client (a platform API key exchanged for a token) reach them, a client only on the
+#     tenants its own tenant created.
+#   - INTERNAL (`PLATFORM_API_INTERNAL_URL`, on the shard's network, routed by no nginx edge): the HS256
+#     machine token only (`PlatformBearerAuth`) — the gateway, the bootstrap, `zarel-platform` and
+#     the break-glass. Every operation.
+# A token of the other listener's class is refused 401 before any key or secret is used.
+#
+# A request that fails host match (1) returns 404 with an opaque body. The
+# platform surface's existence is not confirmed to unauthorized callers.
+#
+# Amendment 14 (2026-04-24):
+#   - T105: platform-class tokens are HS256 with a shared global secret
+#           (previously RS256 with a keypair).
+#   - T106: the `X-Zarel-Internal-Caller` header gate was removed.
+#           platform.zarel.local is a runtime-primitive host — access
+#           control lives entirely in the class-aware jwt-auth branch.
+#   - T109: `POST /platform/tenants` response is `{tenant_name}` only.
+#           The former bootstrap-token emission was removed.
+#   - T110: `POST /platform/tenants/{tenant_name}/runtime-tokens` issued
+#           runtime-class JWTs bound to an existing tenant, and a sibling
+#           `/contract-tokens` contract-class ones. Both were deleted: the
+#           platform mints no tenant token for anyone.
+
+openapi: 3.1.0
+info:
+  title: Zarel Platform Lifecycle Surface
+  version: 2.0.0
+  description: |
+    Tenant-lifecycle operations. Not reachable on tenant hostnames. Not
+    reachable without a platform-class credential.
+
+servers:
+  - url: https://platform.zarel.local
+    description: Development
+  - url: https://platform.zarel.ai
+    description: Production
+
+components:
+  securitySchemes:
+    PlatformBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        The MACHINE credential, accepted on the internal listener only. Bearer token with
+        `token_class: platform` claim, HS256-signed with the secret of ONE tenant's entry in the
+        deployment's `PLATFORM_API_CREDENTIALS` list (`[{tenant, secret}]`). The credential
+        acts for that tenant: it administers the tenants that tenant created (`created_from`), directly and
+        not through their own children, and a route naming any other existing tenant answers
+        404. A tenant it creates records it as its creator. The token carries
+        `aud: platform-api` and `iss: platform-gateway`. Max TTL 15 minutes.
+    PlatformClientBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        The CLIENT credential, accepted on the public listener for `machine` operations only: a
+        platform API key (`zrl_pk_…`) exchanged on its tenant's identity host (`POST /auth/api-key`)
+        for a token with `token_class: platform_client`, `aud: platform-api`, EdDSA-signed by that
+        tenant's `platform` key and issued by its identity provider. Only a tenant the deployment
+        names as a platform-key holder has one. The client acts for that tenant exactly as the
+        machine token does: it administers the tenants that tenant created, and a route naming any
+        other existing tenant answers 404. Max TTL 15 minutes.
+    PromotionSeamBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        The credential a shard's contract-api presents for a person's promotion, accepted on
+        the INTERNAL listener for `promotion` operations only. HS256 under a dedicated secret
+        (`PLATFORM_API_PROMOTION_SECRET`, held by contract-api's service and platform-api alone),
+        `token_class: promotion`, `iss: contract-api`, `sub: contract-api`, `aud: platform-api`,
+        a `tenant` claim that must equal the operation's `tenant_name`, and at most 60 s of life.
+        The person's authority was decided by contract-api before it was minted.
+    OperatorBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        A PERSON's credential, accepted on the public listener only (ADR-0148 phase 5). Issued by
+        the provisioning tenant's identity provider to the platform console, signed `EdDSA` with
+        that tenant's `platform` key. Claims: `iss` the provider's URL
+        (`https://accounts.id.<base>`), `aud: platform-api`, `token_class: platform_operator`,
+        `tenant_name` the provisioning tenant, `user_name` = `sub`, `iat`, `exp` at most 900 s
+        after `iat`. It carries no roles: the platform reads the person's platform roles on
+        every request.
+
+  parameters:
+    # spec-039 T085 — Locale query parameter (FR-013/FR-015/FR-018).
+    # Reserved for future GET endpoints on the platform surface; the platform
+    # API today is POST/PUT/DELETE only and has no operations consuming this
+    # parameter yet. Added now so that when listing endpoints land they pick
+    # this up via $ref.
+    Locale:
+      name: locale
+      in: query
+      required: false
+      description: |
+        Locale for semantic content (labels, descriptions) in the response.
+
+        Resolution order:
+          1. This query parameter (if present and supported).
+          2. The actor's session-stored preference (JWT claim `preferences.language`).
+          3. The canonical locale (`en`).
+
+        Unsupported values produce a 400 response.
+      schema:
+        type: string
+        enum:
+          - en
+          - es
+
+  responses:
+    # What an operation answers to a body it cannot take, the parser's refusal included.
+    BadRequest:
+      description: |
+        The body is not JSON or its root is not an object or array
+        (`error.code='INVALID_BODY'`), or the operation refused its content.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    # spec-039 T085 — Unsupported locale (FR-018).
+    UnsupportedLocaleError:
+      description: |
+        The `?locale=` query parameter was supplied with a value not in
+        the supported set. The body is the standard `ErrorResponse` envelope,
+        extended with the supported set so clients can pick a valid one.
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ErrorResponse'
+              - type: object
+                required: [error]
+                properties:
+                  error:
+                    type: object
+                    required: [supported]
+                    properties:
+                      supported:
+                        type: array
+                        items:
+                          type: string
+                        example: [en, es]
+  schemas:
+    # The two identifier rules this surface publishes, each stated ONCE and bound to the
+    # schema that enforces it by `platform-api/tests/fitness/published-slug-rules-match-their-
+    # authority.test.ts`. `tenant_name` was spelled twice for one column and one parser — the
+    # width inside the regex (`{7,23}`) on create, beside it on the intake — and neither spelling
+    # stated the reserved names that parser refuses.
+    TenantName:
+      type: string
+      minLength: 8
+      maxLength: 24
+      pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'
+      not:
+        enum: [register, dashboard, localhost, internal, platform, settings, download, feedback, upstream, status, service, banco-demo, zarel-custody]
+      description: |
+        A tenant identifier, which is also the first label of its hosts: a lowercase letter, then
+        lowercase letters, digits and single hyphens between them (none leading, trailing or
+        doubled, so it is a valid DNS label), 8–24 characters in all, and not one of the reserved names. The authority is
+        `tenantNameSchema` in `tenants-create.ts`. Its reserved list is `RESERVED_TENANT_NAMES`, held
+        equal to the `NOT IN` list of `chk_tenants_name` on `contract.tenants.name` (`VARCHAR(24)`)
+        by `tenant-name-is-bound-to-its-ddl`.
+
+    # The class was spelled `\\-` here until it was fixed. YAML single quotes keep BOTH backslashes, so the
+    # class held a literal backslash and this document accepted a user name both token routes refuse.
+    TenantUserName:
+      type: string
+      minLength: 1
+      maxLength: 254
+      pattern: '^[a-zA-Z][a-zA-Z0-9_@.+-]*$'
+      description: |
+        A tenant user identity: a letter, then letters, digits, `_`, `@`, `.`, `+` or `-`, at most 254
+        characters. The authority is `ContractUserNameSchema` of `@zarel-ai/auth-contracts`: the
+        create and owner-seed routes parse `owner_user_name` with it, and the lifecycle drain
+        refuses an intake's owner outside it, so no tenant has an owner its identity provider
+        could issue no token for.
+
+    FirstApiKeys:
+      type: array
+      minItems: 1
+      maxItems: 5
+      items:
+        $ref: '#/components/schemas/FirstApiKey'
+      description: |
+        ADR-0151 D5 (auth-identity §3 *The first key*): the app's first keys, asked for by name and plane,
+        at most the platform's default key cap (`DEFAULT_API_KEYS_PER_TENANT`), no two of one name. The
+        engine mints them and answers them once. The owner
+        seed writes every key's `contract."api_keys"` row and gives the contract key named `owner`,
+        and no other, every role of the owner envelope, in one transaction: the envelope's roles are
+        owner-marked, and no key but the owner key ever holds one. Every other key holds only
+        what the tenant grants it afterwards. Optional, from any caller; ignored without
+        `owner_bounds`. A re-fire of the same provision writes nothing new and mints nothing.
+
+    OwnerBounds:
+      type: object
+      additionalProperties: false
+      required: [webhooks_enabled]
+      description: |
+        What a client bounds of the owner envelope (engine-public-surface, decision 2). The ENGINE owns the
+        owner-bootstrap template: every contract section, `view_traces` and `manage_credentials`. It composes
+        the tenant's owner contract from that template and these bounds, parses it, authorizes every declared
+        section through the `PlatformBinaryContractAuthorizationValidator` (which permits only `roles` +
+        `authorization`) and seeds it in the same call; an envelope that would grant nothing is refused 422
+        pre-write (anti-lockout). Create and converge take the same bounds, so a plan change converges to what
+        a create would have seeded. This surface knows no plan: it sees providers and a flag.
+      properties:
+        llm_providers:
+          type: array
+          items: { type: string, minLength: 1 }
+          description: The LLM providers the owner's `manage_credentials` may name. Absent, the grant is unconditioned.
+        embedding_providers:
+          type: array
+          items: { type: string, minLength: 1 }
+          description: The embedding providers it may name. Absent, the grant is unconditioned.
+        webhooks_enabled:
+          type: boolean
+          description: Whether the owner holds `manage_webhooks`, granted beside `manage_credentials`.
+
+    FirstApiKey:
+      type: object
+      additionalProperties: false
+      required: [name, plane]
+      description: |
+        One first key the caller asks the engine to mint: its name and the plane it reaches. The engine
+        generates the key, stores only its SHA-256 and answers the key once, in the response
+        (`IssuedFirstApiKey`). A key named `owner` is a contract key.
+      properties:
+        name:
+          $ref: '#/components/schemas/FirstApiKeyName'
+        plane:
+          type: string
+          enum: [runtime, contract]
+
+    FirstApiKeyName:
+      type: string
+      minLength: 1
+      maxLength: 40
+      pattern: '^[a-z][a-z0-9_-]*$'
+      description: A key's name, so its identity is `<name>@api-key` (`API_KEY_NAME_PATTERN`, `chk_api_keys_name`).
+
+    IssuedFirstApiKey:
+      type: object
+      additionalProperties: false
+      required: [name, plane, key]
+      description: A first key the engine minted. `key` is shown here once and never stored; only its digest is.
+      properties:
+        name:
+          $ref: '#/components/schemas/FirstApiKeyName'
+        plane:
+          type: string
+          enum: [runtime, contract]
+        key:
+          type: string
+          description: The whole key.
+
+    IssuedFirstApiKeys:
+      type: array
+      items:
+        $ref: '#/components/schemas/IssuedFirstApiKey'
+
+    IssuePlatformKeyRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          $ref: '#/components/schemas/FirstApiKeyName'
+
+    IssuePlatformKeyResponse:
+      type: object
+      additionalProperties: false
+      required: [tenant_name, name, key]
+      properties:
+        tenant_name:
+          type: string
+        name:
+          $ref: '#/components/schemas/FirstApiKeyName'
+        key:
+          type: string
+          description: The platform key (`zrl_pk_…`), shown once and never stored; only its digest is.
+
+    UpstreamSubject:
+      type: string
+      pattern: '^[^@\s]{1,255}$'
+      description: |
+        ADR-0148 D8: the owner's subject at the installation's upstream identity provider, when the
+        caller knows it — 1–255 characters, no `@` and no whitespace: an opaque identifier, never an
+        address. The tenant's shard links the owner's identity to it at birth, so the owner signs in
+        through that upstream and needs no password. Absent where the installation has no upstream.
+
+    CreateTenantRequest:
+      type: object
+      additionalProperties: false
+      # ADR-0102 S1 made the owner fields mandatory (a tenant created without
+      # a seeded + assigned owner is a lockout); this fragment had lagged the
+      # Zod schema (tenants-create.ts). Aligned in S3b.
+      required: [tenant_name, owner_bounds, owner_user_name]
+      properties:
+        tenant_name:
+          $ref: '#/components/schemas/TenantName'
+          description: |
+            Human-readable tenant identifier. Lowercase alphanumerics and
+            underscores, 8–24 chars, must start with a letter. Becomes
+            the subdomain the tenant is reachable at ({tenant_name}.zarel.*).
+            A small reserved set (e.g. `platform`, `dashboard`, `register`,
+            `status`) is rejected with 422; kept in sync with the
+            `contract.tenants.name` DB CHECK.
+        owner_bounds:
+          $ref: '#/components/schemas/OwnerBounds'
+        owner_user_name:
+          $ref: '#/components/schemas/TenantUserName'
+          description: |
+            The tenant owner to assign the bootstrapped roles to: a name a token can be minted
+            for, judged by the rule both token routes apply and refused 422 otherwise.
+        owner_installation_subject:
+          $ref: '#/components/schemas/UpstreamSubject'
+        first_api_keys:
+          $ref: '#/components/schemas/FirstApiKeys'
+
+    CreateTenantResponse:
+      type: object
+      additionalProperties: false
+      required: [tenant_name]
+      properties:
+        tenant_name:
+          type: string
+          description: |
+            The created tenant's identifier. Amendment 14 (T109): the
+            response carries no token, and the platform mints no tenant
+            token for anyone: a caller reaches the tenant with an
+            API key it holds, or a person's own sign-in.
+        first_api_keys:
+          $ref: '#/components/schemas/IssuedFirstApiKeys'
+
+    SetTenantStatusRequest:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [active, inactive]
+          description: Target tenant status.
+
+    SetTenantStatusResponse:
+      type: object
+      additionalProperties: false
+      required: [tenant_name, status]
+      properties:
+        tenant_name:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+
+    # ADR-0086 — generic resource-limits primitive. Keys are
+    # (tenant_name, resource_kind); the surface knows nothing of
+    # "Plan", "client", or "accounts". The Zarel commercial layer
+    # in platform-gateway maps Plan → resource limits and pushes
+    # them via this endpoint.
+    ResourceKind:
+      type: string
+      enum: [entities, fields, records, flows, actions, state_machines, external_mcp_servers, api_keys, schedules, tenant, audit_trail, conversation_turns, quota_max_user_turns_per_session, quota_max_user_turns_per_day, quota_max_total_turns_per_day, quota_max_user_tokens_per_session, quota_max_user_tokens_per_day, quota_max_total_tokens_per_day, quota_max_user_tokens_per_month, quota_max_total_tokens_per_month, quota_max_total_messages_per_day, quota_max_total_messages_per_month, quota_max_chained_actions_per_turn, llm_service_tokens_per_day, llm_service_tokens_per_month]
+      description: |
+        Runtime-vocabulary token identifying which resource the
+        limit governs. Adding a new kind requires both a code
+        change (to extend this enum) and a CREATE TRIGGER on the
+        backing table; treat it as a contract-level change. A `quota_*` kind
+        is config-only, with no backing table: `max_count` is the ceiling on
+        that declared quota bound. `llm_service_tokens_per_day` / `_month` are
+        config-only too, one row per LLM service of the tenant (`subject`, with
+        the `model` it was set for): `max_count` is the tokens the service may
+        spend in the UTC day or month, the owner's own `caps` clamped by it.
+
+    SetResourceLimitRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: |
+        PATCH of a `(tenant, resource_kind)` limit row. At least one of
+        `max_count` / `retention_days` MUST be present, but on an `audit_trail`
+        release (`period_source: release`), which carries neither; an omitted field is
+        left unchanged on an existing row (and defaults to `null` on first
+        insert) — a single-field write never clobbers the other column.
+      properties:
+        max_count:
+          oneOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+          description: |
+            Maximum number of rows of this kind the tenant may
+            hold. `null` means unlimited. `0` means feature
+            disabled. Soft cap — the runtime maintains a counter
+            and stamps `over_cap_since` once exceeded, but never
+            rejects writes. An out-of-band reconciliation process
+            (out of scope for SpecKit 009) decides on overage
+            actions.
+        retention_days:
+          oneOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+          description: |
+            §14.6 Spec 3 — days a soft-deleted resource is retained before the
+            hard-delete sweep physically purges it. For `resource_kind: tenant`
+            this is the days-after-tombstone window before the whole tenant's
+            data is reclaimed. `null` = retain indefinitely. For `resource_kind: audit_trail`
+            this is the days a row of the audit trail is kept, from 1 to 1000000, and `null`, or no period
+            ever set, keeps the default of six years. It is not a limit row: every period is kept as a
+            history the tenant's teardown does not remove, and a row keeps the longest period in force
+            while it existed. It requires `period_source`, and a `release` takes none. For `resource_kind: conversation_turns` this is the
+            days a conversation's turn and its audit mirror are kept, from 1 to 1000000, and with them
+            what a refused message said and the record data an action reported, of which the action's
+            record stays; `null` or no row keeps a turn and an action's data for as long as the tenant
+            exists, and a turn's mirror and a refused message for the audit trail's period. The audit
+            trail's period also removes a refusal's evidence, once its message has gone.
+        period_source:
+          type: string
+          enum: [baseline, override, release]
+          description: |
+            On `resource_kind: audit_trail` only, and required there: a `baseline` period (what the
+            platform's commercial layer derives from the tenant's plan), an `override` (an agreed
+            term), or a `release` (the end of the override in force, sent with no `retention_days`).
+            Both periods are kept: a baseline is stored under an override too, but does not move
+            the period in force, in either direction, until the override is released. From a
+            release on, the latest baseline is the period in force, and a later baseline moves it
+            again. A release with no override in force is refused (`409 no-override-in-force`). A
+            release deletes nothing: a row keeps the longest period in force while it existed.
+        subject:
+          type: string
+          description: |
+            On `resource_kind: llm_service_tokens_per_day` / `_month` only, and required there, with
+            `model`: the name of the tenant's LLM service (`llm.services[].name`, the contract's own
+            name rule) the row limits. Any other kind refuses it, and so does a name no service can
+            have (`422 invalid-subject`).
+        model:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: |
+            Given with `subject`: the model the limit is set for. A service that runs another model
+            reads the limit as zero, so changing the model never escapes it.
+
+    ResourceLimit:
+      type: object
+      additionalProperties: false
+      required: [tenant_name, resource_kind, max_count, retention_days]
+      properties:
+        tenant_name:
+          type: string
+        resource_kind:
+          $ref: '#/components/schemas/ResourceKind'
+        max_count:
+          oneOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+        retention_days:
+          oneOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+        period_source:
+          oneOf:
+            - type: string
+              enum: [baseline, override]
+            - type: 'null'
+          description: |
+            On `resource_kind: audit_trail` only — where the period in force came from: the
+            override in force, else the latest baseline. `null`: no baseline was ever stored and
+            no override is in force, so the default of six years applies.
+        subject:
+          type: string
+          description: On an LLM service kind only — the service the row limits.
+        model:
+          type: string
+          description: On an LLM service kind only — the model the limit was set for.
+
+    ReplayJobRequest:
+      type: object
+      additionalProperties: false
+      required: [job_id]
+      properties:
+        job_id:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: |
+            Opaque dead-letter job handle of the form
+            `<job_type>.dlq::<uuid>` (the queue name ends in `.dlq`).
+
+    ReplayJobResponse:
+      type: object
+      additionalProperties: false
+      required: [job_id, requeued_as]
+      properties:
+        job_id:
+          type: string
+          description: The dead-letter handle that was replayed.
+        requeued_as:
+          type: string
+          description: |
+            New opaque handle on the origin queue the job was
+            re-enqueued onto (`<job_type>::<uuid>`).
+
+    # ADR-0128 — durable tenant-lifecycle intake.
+    LifecycleIntakeRequest:
+      type: object
+      additionalProperties: false
+      required: [tenant_name, op]
+      properties:
+        tenant_name:
+          $ref: '#/components/schemas/TenantName'
+          description: |
+            Canonical tenant name, judged by the same `tenantNameSchema` as
+            `POST /platform/tenants` — shape and reserved names, rejected 422 here,
+            never deferred to the DB CHECK in the drain. The control-plane root
+            (`PROVISIONING_TENANT`) is refused 422 too, for either op, as the
+            DELETE route refuses it.
+        op:
+          type: string
+          enum: [provision, soft_delete, converge]
+          description: The lifecycle op the drain will execute.
+        payload:
+          type: object
+          # The default is stated in prose, not as a `default` keyword: openapi-typescript emits a
+          # property carrying one as REQUIRED (http-surface §2c).
+          description: |
+            Op-specific, opaque to this route (validated by the drain). Optional: an intake
+            without one is stored with `{}`.
+            `provision`: `{owner_bounds, owner_user_name, owner_installation_subject?, first_api_keys?, resource_limits}` —
+            `first_api_keys` is a `FirstApiKeys` (the engine mints them at acceptance and answers them once) and `owner_user_name` a `TenantUserName`, each refused
+            by the drain as a permanent failure when malformed.
+            `soft_delete`: MUST be empty (identity only) — a non-empty
+            soft_delete payload is rejected 422.
+            `converge`: `{generation, resource_limits, owner_bounds, owner_user_name?}`,
+            validated here (malformed → 422). The drain records it `superseded` only when a converge already
+            applied a strictly newer `generation` to the tenant; an equal one is applied again, idempotently.
+
+    LifecycleIntakeResponse:
+      type: object
+      additionalProperties: false
+      required: [intake_id]
+      properties:
+        intake_id:
+          type: string
+          format: uuid
+          description: |
+            Identity of the committed `audit.lifecycle_intake` authority row.
+            The drain and the reconciler key off `(tenant_name, intake_id)`.
+        first_api_keys:
+          $ref: '#/components/schemas/IssuedFirstApiKeys'
+
+    # A tenant set up as the platform's birth principal.
+    BirthSetupRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        At most one of `contract` and `source` is sent, and at least one of
+        `contract`, `source`, `services` and `credentials`. `data` is sent only
+        with the `contract` or `source` it is judged by, and `services` never
+        with a `contract`.
+      properties:
+        services:
+          type: array
+          minItems: 1
+          maxItems: 8
+          description: |
+            LLM services the tenant is born declaring, each with the roles that
+            may `use` it. platform-api declares them, by name, in the contract it
+            publishes: the `source`'s, over a service of that name the source
+            declares, or, with no `source`, a document holding only these
+            services and their grants. It attests the document it composed in
+            the birth token, so the contract plane holds the platform to it. A
+            `contract` the caller ships is published byte for byte, as the
+            platform ships it, so no service is declared into one. Each
+            credential is written after them.
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, provider, model, priority, use_roles]
+            properties:
+              name:
+                type: string
+                description: The service's name, as a contract's `llm.services[].name`.
+              provider:
+                type: string
+                enum: [anthropic, bedrock, gemini, openai]
+              model:
+                type: string
+                minLength: 1
+                maxLength: 128
+              priority:
+                type: integer
+                minimum: 0
+                description: A lower number is preferred.
+              use_roles:
+                type: array
+                minItems: 1
+                maxItems: 8
+                items:
+                  type: string
+                description: The tenant's roles granted `use` on the service.
+        credentials:
+          type: array
+          minItems: 1
+          maxItems: 8
+          description: |
+            Credentials the tenant is born holding, each for a distinct LLM
+            service its contract in force declares. Each is written after the
+            publish, if any, and before the data, by `PUT
+            /runtime/llm/credentials/{service}` on the tenant's runtime plane,
+            under a birth token that attests that one credential (the digest of
+            its service and body), so the plane refuses any other key or
+            service. A key is sent to the tenant only: platform-api never logs,
+            keeps or answers it. A service the contract does not declare, or a
+            body its provider refuses, is refused 422 (`birth-setup-refused`).
+          items:
+            type: object
+            additionalProperties: false
+            required: [service, credential]
+            properties:
+              service:
+                type: string
+                description: The LLM service's name, as the tenant's contract declares it.
+              credential:
+                type: object
+                additionalProperties: true
+                description: The credential route's body for the service's provider (`{ apiKey }`, and what else the provider reads). OPEN, judged by the provider's credential schema.
+        source:
+          type: object
+          additionalProperties: false
+          required: [tenant]
+          description: |
+            A tenant whose published contract the platform reads (as its source
+            principal) and the new tenant is born with, in place of one the
+            caller ships. The birth token attests the digest of exactly the
+            documents read, so the tenant's contract plane publishes that set
+            and no other as the birth principal. The source must have granted
+            the new tenant a copy of its contract (`PUT .../copy-grants/{grantee}/contract`);
+            without the grant the answer is 404, the same as for a source that does not exist.
+            WHO the caller grants is the caller's decision, never the engine's.
+          properties:
+            tenant:
+              $ref: '#/components/schemas/TenantNameForm'
+            version:
+              type: integer
+              minimum: 1
+              description: The published version the caller pins; absent reads the version in force. A pin that is not the version in force is refused 409 (`version-not-in-force`).
+            data:
+              type: boolean
+              description: |
+                Also copy the source's DATA, read as the platform's source principal and imported after the
+                contract is in force. Needs the source's grant of the `data` scope to the new tenant
+                (`PUT .../copy-grants/{grantee}/data`); refused 404 without it, the answer for a source that
+                does not exist, and 422 (`source-data-too-large`) when its snapshot is larger than an import
+                accepts. A posted `data` may then carry `users` alone, appended to the source's: who holds
+                which role in the new tenant.
+        contract:
+          type: object
+          additionalProperties: false
+          required: [structural]
+          description: |
+            The contract's files, as the tenant's contract plane publishes
+            them. Published with `mode=upsert`: it adds to what the tenant's
+            bootstrap baseline holds and wipes nothing.
+          properties:
+            structural:
+              type: string
+              minLength: 1
+            semantic_by_locale:
+              type: object
+              additionalProperties:
+                type: string
+        data:
+          type: object
+          additionalProperties: true
+          description: |
+            A snapshot import's `data`, imported after the publish as a
+            `restore` (it writes into the tenant as it is and deletes
+            nothing, so a call that comes again converges). OPEN: its keys
+            are the tenant's own records, judged by its contract. Absent,
+            nothing is imported.
+    CopyScope:
+      type: string
+      enum: [contract, data]
+      description: What a copy grant lets the grantee copy from the source, the published contract or the records.
+    CopySourcesResponse:
+      type: object
+      required: [tenant_name, scope, sources]
+      additionalProperties: false
+      properties:
+        tenant_name:
+          type: string
+          description: The target, the tenant the sources granted a copy to.
+        scope:
+          $ref: '#/components/schemas/CopyScope'
+        sources:
+          type: array
+          description: The tenants that granted `tenant_name` the copy of `scope`, by name.
+          items:
+            type: string
+    CopySourceRequest:
+      type: object
+      additionalProperties: false
+      required: [source]
+      properties:
+        source:
+          $ref: '#/components/schemas/TenantNameForm'
+        version:
+          type: integer
+          minimum: 1
+          description: The published version to copy; absent reads the version in force.
+    CopySourceResponse:
+      type: object
+      additionalProperties: false
+      required: [tenant_name, source, version, contract, attestation, attestation_expires_at]
+      properties:
+        tenant_name:
+          type: string
+          description: The target the files were read for.
+        source:
+          type: string
+        version:
+          type: integer
+          description: The published version of the source the files were read at.
+        contract:
+          type: object
+          additionalProperties: false
+          required: [structural, semantic_by_locale]
+          properties:
+            structural:
+              type: string
+            semantic_by_locale:
+              type: object
+              additionalProperties:
+                type: string
+        attestation:
+          type: string
+          description: The signed attestation the publication carries in `X-Promotion-Attestation`.
+        attestation_expires_at:
+          type: string
+          format: date-time
+    BirthSetupResponse:
+      type: object
+      additionalProperties: false
+      required: [tenant_name, import, source, credentials_written]
+      properties:
+        tenant_name:
+          type: string
+        credentials_written:
+          type: array
+          items:
+            type: string
+          description: The services whose credential was written, in the order shipped. Names only, never a key.
+        source:
+          description: The tenant and published version the contract was read at, or `null` when the caller shipped it, or none.
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [tenant, version]
+              properties:
+                tenant:
+                  type: string
+                version:
+                  type: integer
+        import:
+          description: What the import did, or `null` when no `data` was shipped.
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [item_count, succeeded, failed, errors]
+              properties:
+                item_count:
+                  type: integer
+                  description: The items the import's job carried out, one per row, person or assignment of the data.
+                succeeded:
+                  type: integer
+                failed:
+                  type: integer
+                errors:
+                  type: array
+                  items:
+                    type: string
+                  description: One entry per failed item — a refused role assignment, a refused record — as a code and a fixed sentence, never a value.
+    # ADR-0102 §6 (S3b) — owner-seed convergence (plan-change self-heal).
+    OwnerInvitationRequest:
+      type: object
+      additionalProperties: false
+      required: [owner_name]
+      properties:
+        owner_name:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: |
+            Who the caller says the tenant's owner is. The code is issued
+            only when it is.
+        ttl_seconds:
+          type: integer
+          minimum: 60
+          maximum: 259200
+          description: |
+            Seconds the code stays redeemable once the shard attaches it.
+            It shortens the purpose's lifetime (72 hours for an invitation,
+            1 hour for a reset) and never lengthens it. Absent, the
+            purpose's lifetime applies. The root owner's one-shot asks for
+            minutes, because it prints the code to the operator who
+            redeems it at once.
+    OwnerSeedRequest:
+      type: object
+      additionalProperties: false
+      required: [owner_bounds, owner_user_name]
+      properties:
+        owner_bounds:
+          $ref: '#/components/schemas/OwnerBounds'
+        owner_user_name:
+          $ref: '#/components/schemas/TenantUserName'
+          description: |
+            Owner identity to (re-)assign the owner role(s) to: a name a token can be minted for,
+            refused 422 otherwise.
+
+    StrippedGrant:
+      type: object
+      additionalProperties: false
+      required: [role, kind, target, action, reason]
+      description: |
+        ADR-0102 §6 — a tenant-role authorization grant removed by
+        plan-as-ceiling enforcement. Also recorded in
+        audit."authorization/stripped_grants".
+      properties:
+        role:
+          type: string
+        kind:
+          type: string
+          enum: [section, system]
+        target:
+          type: [string, "null"]
+          description: Section name for kind=section; null for kind=system.
+        action:
+          type: string
+        reason:
+          type: string
+          enum: [envelope_exceeded, owner_role_protected]
+
+    OwnerInvitationResponse:
+      type: object
+      additionalProperties: false
+      required: [tenant_name, owner_name, issued]
+      properties:
+        tenant_name: { type: string }
+        owner_name: { type: string, description: The owner whose password the code sets. }
+        issued:
+          type: boolean
+          enum: [true]
+          description: The code was issued and handed to custody for the owner's verified methods. It is never answered.
+    OwnerSeedResponse:
+      type: object
+      additionalProperties: false
+      required: [tenant_name, owner_roles, envelope, stripped_grants, invariant]
+      properties:
+        tenant_name:
+          type: string
+        owner_roles:
+          type: array
+          items:
+            type: string
+        envelope:
+          type: object
+          additionalProperties: false
+          required: [added, removed, unchanged]
+          properties:
+            added:
+              type: integer
+            removed:
+              type: integer
+            unchanged:
+              type: integer
+        stripped_grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/StrippedGrant'
+          description: |
+            Over-budget tenant-role grants removed by the shrink cascade
+            (warnings; audited with operation='reseed'). [] when none.
+        invariant:
+          type: object
+          additionalProperties: false
+          required: [grant_count, assigned]
+          properties:
+            grant_count:
+              type: integer
+            assigned:
+              type: boolean
+
+    OwnerInvariantResponse:
+      type: object
+      additionalProperties: false
+      required: [owner_roles, grant_count, assigned, healthy]
+      description: |
+        ADR-0102 §6 (S3b) / FR-017 — owner-role anti-lockout diagnostic.
+        healthy ⇔ ≥1 owner-marked role ∧ non-empty envelope ∧ ≥1 active
+        owner-role assignment.
+      properties:
+        owner_roles:
+          type: array
+          items:
+            type: string
+        grant_count:
+          type: integer
+        assigned:
+          type: boolean
+        healthy:
+          type: boolean
+
+    TenantLifecycleState:
+      type: string
+      enum: [active, suspended, tombstoned, purging, purge_stalled]
+      description: |
+        A tenant's lifecycle, derived in one place (`tenantLifecycleState`, platform-api)
+        from `is_active`, `deleted_at`, `purge_phase` and `purge_stalled_at`:
+          - `active` — not tombstoned, and serving;
+          - `suspended` — not tombstoned, and not serving;
+          - `tombstoned` — deleted; its data is retained until the purge, which has not started;
+          - `purging` — deleted, and the teardown saga is driving its purge;
+          - `purge_stalled` — deleted, and the saga gave up on it: an operator has to act.
+
+    TenantListResponse:
+      type: object
+      additionalProperties: false
+      required: [tenants, next_cursor]
+      description: |
+        The platform's tenant directory: every tenant, by name, tombstones included, a
+        page at a time. Tenants only, and of each only its name and lifecycle: no owner, no plan,
+        no counts. What a tenant is to the business (its application record in the provisioning
+        tenant) is read where it lives, on that tenant's runtime plane.
+      properties:
+        tenants:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [tenant_name, lifecycle_state, created_at, deleted_at]
+            properties:
+              tenant_name:
+                $ref: '#/components/schemas/TenantName'
+              lifecycle_state:
+                $ref: '#/components/schemas/TenantLifecycleState'
+              created_at:
+                type: string
+                format: date-time
+              deleted_at:
+                type: [string, 'null']
+                format: date-time
+                description: When the tenant was tombstoned; null unless it was.
+        next_cursor:
+          type: [string, 'null']
+          description: Pass it back as `cursor` for the next page; null on the last page.
+
+    DeadLetterListResponse:
+      type: object
+      additionalProperties: false
+      required: [jobs]
+      description: |
+        ADR-0148 phase 5 — the background jobs still dead-lettered, the most recent failure first:
+        what `POST /platform/jobs/replay` replays. A replayed job leaves the list.
+      properties:
+        jobs:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, kind, tenant_name, failed_at, last_error]
+            properties:
+              id:
+                type: string
+                description: The dead-letter handle `<job_type>.dlq::<uuid>` that `POST /platform/jobs/replay` takes.
+              kind:
+                type: string
+                description: The job type it failed as.
+              tenant_name:
+                type: ['string', 'null']
+                description: The tenant the job was for; null for a platform job.
+              failed_at:
+                type: string
+                format: date-time
+              last_error:
+                type: ['string', 'null']
+                description: The message of the failure that dead-lettered it, when one was recorded.
+
+    TenantNameAvailabilityResponse:
+      type: object
+      additionalProperties: false
+      required: [tenant_name, available]
+      description: |
+        Whether a tenant name can be provisioned. `available: false` covers every name
+        the platform holds: a live tenant, a tombstoned one, a purged tenant's name (which is
+        reserved for good) and a reserved word. It does not say which: telling them
+        apart would disclose that a tenant once existed under the name. Advisory — the create
+        stays the authority, and a name can be taken between this read and a create.
+      properties:
+        tenant_name:
+          $ref: '#/components/schemas/TenantNameForm'
+        available:
+          type: boolean
+
+    TenantNameForm:
+      type: string
+      minLength: 8
+      maxLength: 24
+      pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'
+      description: |
+        The FORM of a tenant name, without the reserved-name exclusion `TenantName` adds: a
+        lowercase letter, then lowercase letters, digits and single hyphens between them,
+        8–24 characters. The
+        authority is `tenantNameFormSchema` in `tenants-create.ts`; `tenantNameSchema` is it plus
+        the reserved-name refine. Every `{tenant_name}` path parameter is this, parsed by
+        `tenantNameParam` (`tenant-name-param.ts`): a value outside it is refused 422. A path names
+        a tenant that may exist, and a reserved name cannot (`chk_tenants_name` refuses its row),
+        so a reserved name on a path is answered as any absent tenant is.
+
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: true
+          required: [type, code, message, request_id]
+          description: |
+            The same envelope the runtime and contract planes publish. It was a flat
+            STRING here while this binary's emitters were migrated to the object form,
+            so every platform error violated its own published contract and the
+            `UnsupportedLocaleError` composition below (which allOf's this schema) was
+            unsatisfiable — no document can be both a string and an object.
+
+            OPAQUE on 401, 404 and 422: `code` and `message` are constant per status, so
+            the body never leaks which stage of the request pipeline rejected the call.
+            A 409 is not a pipeline stage — the caller cleared every gate — so its `code`
+            is the refusal's own reason, each named by the operation that answers it. What is
+            correlated server-side via X-Zarel-Correlation-Id is unchanged; `request_id`
+            is the same value as the X-Request-Id response header.
+          properties:
+            type:
+              type: string
+              enum:
+                - invalid_request
+                - authentication_error
+                - authorization_error
+                - not_found
+                - conflict
+                - rate_limit_exceeded
+                - internal_error
+                - precondition_failed
+                - not_implemented
+                - payload_too_large
+                - service_unavailable
+            code:
+              type: string
+            message:
+              type: string
+            request_id:
+              type: string
+
+paths:
+  /platform/tenants:
+    get:
+      summary: The platform's tenants and their state (ADR-0148 phase 5)
+      operationId: platformListTenants
+      description: |
+        Class `read`: an operator holding `platform_operator` or `platform_admin`, or the machine
+        token. The tenant directory: every tenant row by name, tombstones included, with
+        its lifecycle state, a page at a time. Read by a database role that can select these
+        columns of the tenants table and none of a tenant's records.
+      security:
+        - OperatorBearerAuth: []
+        - PlatformBearerAuth: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque; a previous page's `next_cursor`. Absent for the first page.
+          schema:
+            type: string
+            minLength: 1
+        - name: limit
+          in: query
+          required: false
+          description: How many tenants the page holds at most.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        '200':
+          description: A page of the tenants, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantListResponse'
+        '422':
+          description: |
+            A `limit` outside its bounds, a `cursor` this directory did not issue, or a query
+            parameter the route does not publish.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: No credential, or one this listener does not accept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: An operator without `platform_operator` or `platform_admin`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The read failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      summary: Create a new tenant and its signing material atomically
+      operationId: platformCreateTenant
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTenantRequest'
+      responses:
+        '201':
+          description: Tenant created. Response carries `{tenant_name}` only (Amendment 14 T109).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateTenantResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: |
+            Platform credential missing, expired, or of wrong class. Returned
+            only when the request already cleared the host gate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: |
+            Not Found. Returned when host/path do not match (tenant host,
+            non-platform path). The surface does not confirm its own
+            existence to callers that fail the host gate.
+        '409':
+          description: |
+            Conflict, named by `error.code`. A bare create over a name a tenant holds,
+            live or tombstoned, is `tenant-name-conflict`: pick another name. A name
+            that belonged to a purged tenant is retired for good (`tenant-name-retired`).
+            An owner-bootstrap provision that names an EXISTING tenant it did not
+            provision — a live tenant whose declared role is held by an identity the
+            request does not name, a tombstoned one, or a racing insert that is gone again
+            by the time this provision looks — is `tenant-name-claim-refused`:
+            not a collision but a claim on somebody else's tenant, refused, with
+            nothing written. A re-seed onto the existing tenant that names a role the
+            tenant itself authored, or one whose row is tombstoned or deactivated, is
+            `owner-role-not-marked`: the seed is refused before any write, so nothing
+            lands on that role and nothing is revived. A first API key whose name or
+            digest another key holds is `first-api-key-conflict`. Why, in detail, is in
+            the server log under `X-Zarel-Correlation-Id`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}:
+    delete:
+      summary: Soft-delete a tenant — revoke signer + tombstone (§14.6 Spec 2). Idempotent.
+      operationId: platformDeleteTenant
+      description: |
+        Soft-deletes a tenant: revokes its signing keys
+        (`keys.tenant_signers`) — the enforced kill-switch: at commit, no
+        process can mint or verify a token of the tenant any more — and
+        tombstones `contract.tenants`
+        (`deleted_at`/`deleted_by`, `is_active=false`). Idempotent: a
+        redelivery, an already-deleted tenant, or an ABSENT tenant all return
+        204 (no-op success) — a missing tenant is deliberately NOT a 404.
+        The control-plane root (the deployment's `PROVISIONING_TENANT`, e.g.
+        `accounts`) is rejected 422. A reserved name is not: no tenant can hold
+        one, so it is an absent tenant, 204. The physical purge of tenant data is a separate retention
+        sweep (deferred). Gateway-only, like the rest of this surface. A tenant that other
+        tenants were created from is refused 409 (`has-children`) until those are deleted:
+        a tenant's data and keys never pass silently to another.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: |
+            Tenant soft-deleted (or already was / never existed) — idempotent
+            success, empty body.
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: |
+            Not Found: a host/path mismatch (tenant host, non-platform path), or a tenant
+            the caller's credential did not create. A missing TENANT is a 204 no-op.
+        '409':
+          description: The tenant has children, tenants created from it (`has-children`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            Validation failed — a tenant_name outside `TenantNameForm`, or the
+            control-plane root (e.g. `accounts`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Infrastructure error during teardown.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/status:
+    patch:
+      summary: Activate or deactivate an existing tenant
+      operationId: platformSetTenantStatus
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetTenantStatusRequest'
+      responses:
+        '200':
+          description: Status updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetTenantStatusResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: |
+            Not Found. Returned for host/path mismatch OR tenant not found.
+            (Tenant-existence and surface-existence are not distinguished
+            to unauthorized callers; an authorized caller can distinguish
+            them via structured server logs correlated by
+            X-Zarel-Correlation-Id.)
+        '422':
+          description: Validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/birth-setup:
+    post:
+      summary: Set a tenant up as the platform's birth principal
+      operationId: platformBirthSetup
+      description: |
+        Publishes the contract the caller ships into the tenant, if any, then
+        writes the credentials it ships, then imports its data, as the
+        platform's birth principal (`platform@birth`), a
+        fixed principal no caller names. It answers what the tenant's planes
+        did, never a token: the principal's tokens are minted, used and
+        dropped inside platform-api, and the tenant's evidence names the
+        platform for what was done. The tenant's planes admit the principal
+        only while the tenant is being born (`contract.tenants.birth_ends_at`),
+        so the call is refused once that window is over. A publish that waits
+        for approvers writes no credential and imports nothing.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BirthSetupRequest'
+      responses:
+        '200':
+          description: The contract is in force, the credentials (if any) written, and the data (if any) imported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BirthSetupResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: |
+            The source tenant the birth setup was asked to copy is not a live tenant, or
+            granted the new tenant no copy of the scope asked (`source-not-found`): one
+            answer, so a stranger learns nothing of the source. Permanent until the
+            grant is written. Empty body.
+        '409':
+          description: |
+            Conflict, named by `error.code` — the tenant's birth window is
+            over, or there is no such live tenant (`not-in-birth`), or the
+            contract waits for approvers, so nothing was imported
+            (`publication-held`), or a pinned `source.version` is not the
+            version in force (`version-not-in-force`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            Validation failed — a malformed `tenant_name` path parameter or
+            body (`VALIDATION_FAILED`), or a tenant plane refused the document
+            for good (`birth-setup-refused`): sending it again cannot pass, or the source is the tenant itself (`source-is-the-tenant`), or the
+            source's data is larger than an import accepts (`source-data-too-large`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: |
+            A tenant plane, or the platform's own signer or read, could not
+            answer. Nothing says the document is wrong: a retry may pass.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/copy-grants/{grantee}/{scope}:
+    put:
+      summary: Grant a tenant the copy of this tenant's contract or data
+      operationId: platformGrantCopy
+      description: |
+        The SOURCE tenant's explicit grant that `grantee` may copy its `scope`: the published
+        `contract`, or its `data`. This grant is the whole authorization of a copy: no tenant copies
+        another without it. The caller is the source's administrator, a credential of the source
+        tenant itself or of the tenant that created it; for any other source the answer is 404, the
+        same as for a tenant that does not exist. Idempotent: 204 whenever, afterwards, the grant holds.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          description: The source, the tenant whose contract or data may be copied.
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: path
+          name: grantee
+          required: true
+          description: The tenant that may copy it.
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: path
+          name: scope
+          required: true
+          schema:
+            $ref: '#/components/schemas/CopyScope'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: The grant holds.
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The source is not a tenant the caller may grant for (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            A malformed `tenant_name`, `grantee` or `scope` (`VALIDATION_FAILED`), a grantee that is
+            the source (`grantee-is-the-source`) or that is not a tenant (`grantee-not-found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The grant could not be written. A retry may pass.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Withdraw a copy grant
+      operationId: platformRevokeCopy
+      description: |
+        Withdraws the grant `PUT` wrote, with the same caller and the same answers. Idempotent: 204
+        whenever, afterwards, no such grant holds. A copy asked after the withdrawal is refused.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: path
+          name: grantee
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: path
+          name: scope
+          required: true
+          schema:
+            $ref: '#/components/schemas/CopyScope'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No such grant holds.
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The source is not a tenant the caller may grant for (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: A malformed `tenant_name`, `grantee` or `scope`, a grantee that is the source or that is not a tenant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The withdrawal could not be written. A retry may pass.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/copy-source:
+    post:
+      summary: Read the contract of a tenant that granted this one a copy, attested
+      operationId: platformCopySource
+      description: |
+        The published contract of a tenant that GRANTED `tenant_name` (the target) the copy of its
+        contract (`source`), read as the platform's source principal, re-addressed to the target
+        and returned with an attestation: a short-lived signed statement, under the target's contract
+        key, of the target it was read for, the source, its version, the digest of exactly these
+        files and the contract schema version. A person then publishes the files on the target under
+        their own token, carrying the attestation, so the target's roles, diff and approvers decide it
+        and the target records the source only against a valid attestation. Contract only: the
+        source's data is never read. The caller is a shard's contract-api, acting for a person of the
+        target. A source that granted the target nothing, and one that does not exist, answer alike.
+      security:
+        - PlatformBearerAuth: []
+        - PromotionSeamBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopySourceRequest'
+      responses:
+        '200':
+          description: The files, the version they were read at and the attestation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CopySourceResponse'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The source granted the target no copy of its contract, or does not exist (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The pinned version is not the one in force (`version-not-in-force`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            Validation failed (`VALIDATION_FAILED`), the source is the target
+            (`source-is-the-target`), the contract names no schema version
+            (`schema-version-unreadable`), or the source refused the read for
+            good (`source-read-refused`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: |
+            The source tenant's plane, or the platform's own signer, could not
+            answer. A retry may pass.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/copy-sources:
+    get:
+      summary: The tenants that granted this one a copy
+      operationId: platformCopySources
+      description: |
+        The tenant names that granted `tenant_name` the copy of `scope` (default `contract`): the
+        sources a person may copy into it. Names only. Class `promotion`: a shard's contract-api
+        asks it for a person it has authorized on the target.
+      security:
+        - PlatformBearerAuth: []
+        - PromotionSeamBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: query
+          name: scope
+          required: false
+          description: What the sources granted, `contract` (the default) or `data`; any other value is refused 422 (`VALIDATION_FAILED`).
+          schema:
+            type: string
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The sources, by tenant name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CopySourcesResponse'
+        '401':
+          description: The credential is missing, invalid, or minted for another tenant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: A malformed `tenant_name` or `scope` (`VALIDATION_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The grants could not be read. A retry may pass.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/birth-end:
+    post:
+      summary: End a tenant's birth window now, once its setup is done
+      operationId: platformBirthEnd
+      description: |
+        Brings the tenant's birth window (`contract.tenants.birth_ends_at`)
+        to the database clock, so from this call on the tenant's planes
+        refuse the platform's birth principal and its assignments grant
+        nothing. The database opens the window for an hour at the tenant's
+        creation; whoever finishes the setup ends it here, sooner. The
+        window only ever ends earlier, so the call is idempotent: it answers
+        204 whenever, afterwards, no live tenant of the name is in its
+        birth — the call ended it, it had ended already, or there is no such
+        tenant. No body.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: No live tenant of the name is in its birth any longer.
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: A malformed `tenant_name` path parameter (`VALIDATION_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: |
+            The window could not be ended. A retry may pass, and the
+            database's hour ends the window anyway.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/owner-seed:
+    post:
+      summary: Converge the owner role to a new envelope (ADR-0102 §6, S3b — plan-change self-heal)
+      operationId: platformOwnerSeed
+      description: |
+        Makes the owner-seeded role's grants exactly equal to the supplied
+        owner-bootstrap contract's envelope (grow or shrink; set equality),
+        re-asserts the owner assignment, and STRIPS tenant-defined role
+        grants the new envelope no longer covers (audited with
+        operation='reseed'; returned as warnings — no threshold/force gate
+        on this operator surface). Same projection + declared-scope
+        preflight + platform validator as create. Idempotent: repeating
+        with the same envelope changes nothing. An empty envelope is
+        rejected 422 pre-write (anti-lockout). The caller (gateway) maps
+        plan changes to envelopes; this surface knows nothing of "Plan".
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerSeedRequest'
+      responses:
+        '200':
+          description: Envelope converged; report carries the delta + strips + invariant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerSeedResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found — host/path mismatch, or the tenant does not exist or is deleted (tombstoned, never converged).
+        '409':
+          description: |
+            Conflict, named by `error.code` — a seeded role name is not owner-marked
+            (`owner-role-not-marked`): the tenant authored a role of that name, or
+            a tombstoned or deactivated row holds it, and the seed is refused before
+            any write so nothing lands on it and nothing is revived, or the seed
+            created the role and the owner marker never landed. Or the
+            tenant is suspended (`tenant-not-active`): no version of its contract
+            can be recorded until it is reactivated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            Validation failed — a tenant_name outside `TenantNameForm`, a malformed body, owner contract failing
+            parse/scope (`owner-contract-invalid`), or an empty envelope
+            (`owner-envelope-empty`, anti-lockout).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/owner-invitation:
+    post:
+      summary: Issue the tenant owner's credential code (ADR-0147 phase 2b)
+      operationId: platformIssueOwnerInvitation
+      description: |
+        Generates a single-use code that lets the tenant's owner set their
+        password, and NEVER answers it: edge-custody delivers it to the
+        owner's verified recovery methods (the ones the owner added on their
+        own account), and this answers `202 { issued: true }`. An owner with
+        none is refused (409 `owner-has-no-delivery-method`) before anything
+        is generated. The platform writes no runtime record and no credential: it enqueues,
+        in one transaction, the owner's `users` record (created in the
+        tenant's shard if it is missing) and the code's digest, which the
+        shard's runtime worker attaches. It answers only once the worker has
+        attached it, so a code typed the moment it is shown is one the shard
+        already knows. The shard decides the purpose
+        from the owner's record — an invitation, valid 72 hours, when they
+        have no password yet; a reset, valid 1 hour, when they have one,
+        which is how a lost owner is recovered — counted from when the
+        shard attaches it, and shortened to `ttl_seconds` when the caller
+        asks for less. Every earlier live code of the owner stops
+        working. The owner redeems it on the tenant's identity provider
+        (its sign-in pages' redeem view). The caller (`sub`) is recorded as
+        the issuer.
+
+        The caller names the owner (`owner_name`). Issuing for an owner who
+        already has a password replaces it and ends their sessions, so a
+        name that is not the tenant's owner is refused before anything is
+        generated or enqueued.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OwnerInvitationRequest'
+      responses:
+        '202':
+          description: The code was issued and handed to custody for delivery; it is not answered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerInvitationResponse'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found — the tenant does not exist or is deleted.
+        '409':
+          description: |
+            Conflict, named by `error.code` — the tenant has no owner
+            (`tenant-has-no-owner`), `owner_name` is not its owner
+            (`owner-mismatch`), the owner has no verified recovery method to
+            deliver to (`owner-has-no-delivery-method`), or it declares no
+            `users` entity because its bootstrap baseline did not land
+            (`tenant-baseline-missing`; re-publish the baseline, then call
+            again). Nothing was issued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The tenant_name is outside `TenantNameForm`, or the body names no owner, or carries an unknown key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: |
+            The task producer cannot enqueue, the shard's worker did not attach
+            the code (it failed, or did not finish within 15 seconds), or custody
+            did not take it. Ask again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/platform-keys:
+    post:
+      summary: Issue a platform API key for a tenant
+      operationId: platformIssuePlatformKey
+      description: |
+        Generates a platform key (`zrl_pk_…`) of the named tenant, stores only its digest in that
+        tenant and answers the key once. The key is exchanged on the tenant's identity host
+        (`POST /auth/api-key`) for a `platform_client` token. Only the tenant's own machine
+        credential reaches it (an administrator issues a key for their own tenant, never for one they
+        created), and only a tenant the deployment names as a platform-key holder has one.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssuePlatformKeyRequest'
+      responses:
+        '201':
+          description: The key, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuePlatformKeyResponse'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The credential is not the named tenant's own machine credential, or the tenant holds no platform key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: A key of that name already exists (`key-conflict`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The tenant_name is outside `TenantNameForm`, or the body carries an unknown key or a bad name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/owner-invariant:
+    get:
+      summary: Owner-role anti-lockout diagnostic (ADR-0102 §6, S3b / FR-017)
+      operationId: platformOwnerInvariant
+      description: |
+        Read-only: reports the owner-marked roles, the envelope grant
+        count, whether any user holds an owner role, and the aggregate
+        `healthy` verdict — so a failed/empty owner seed surfaces to
+        operators instead of being discovered by a locked-out owner.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Invariant verdict (an unhealthy tenant still returns 200).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerInvariantResponse'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found — host/path mismatch, or the tenant does not exist or is deleted (tombstoned).
+        '422':
+          description: The tenant_name is outside `TenantNameForm`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/availability:
+    get:
+      summary: Whether a tenant name can be provisioned
+      operationId: platformTenantNameAvailability
+      description: |
+        Read-only and advisory: answers whether `POST /platform/tenants` would find the name
+        free, from the same facts the create asks — a tenant row holding the name (live or
+        tombstoned) and the reservation every provisioned name keeps for good. A
+        reserved word is answered `available: false`. A value outside the tenant-name form is
+        refused 422, as the create refuses it. The create stays the authority: a name can be
+        taken between this read and a create.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          description: The name asked about.
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The verdict, for any name in the tenant-name form.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantNameAvailabilityResponse'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The name is outside the tenant-name form.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The read failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/resource-limits/{resource_kind}:
+    put:
+      summary: Set the maximum count of a runtime resource for a tenant (ADR-0086)
+      operationId: platformSetResourceLimit
+      description: |
+        Idempotent UPSERT into `runtime.resource_limits`. On the first
+        write for a `(tenant_name, resource_kind)` pair, the use case
+        also creates `runtime.resource_counters` from the live
+        `SELECT count(*)` of the backing table when no counter exists
+        yet; a counter the trigger already began (on the kind's first
+        INSERT) is left as it is. Every write of a numeric `max_count`
+        stamps `over_cap_since` on a counter already past it;
+        `current_count` is left to the trigger.
+
+        `max_count: null` clears the cap (unlimited). `max_count: 0`
+        disables the feature (every INSERT increments past zero and
+        stamps `over_cap_since`).
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: path
+          name: resource_kind
+          required: true
+          schema:
+            $ref: '#/components/schemas/ResourceKind'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetResourceLimitRequest'
+      responses:
+        '200':
+          description: Limit persisted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceLimit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: |
+            Not Found. Returned for host/path mismatch OR tenant not
+            found. The surface does not distinguish surface-existence
+            from tenant-existence to unauthorized callers.
+        '409':
+          description: |
+            Conflict, named by `error.code` — an `audit_trail` release with no override in
+            force to end (`no-override-in-force`). Nothing was stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            Validation failed — a tenant_name outside `TenantNameForm`, `resource_kind` not in the accepted
+            enum, or `max_count` is a non-integer / negative integer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/jobs/dead-letters:
+    get:
+      summary: The background jobs still dead-lettered (ADR-0148 phase 5)
+      operationId: platformListDeadLetters
+      description: |
+        Class `read`: an operator holding `platform_operator` or `platform_admin`, or the machine
+        token. The list `POST /platform/jobs/replay` replays from.
+      security:
+        - OperatorBearerAuth: []
+        - PlatformBearerAuth: []
+      responses:
+        '200':
+          description: The dead-lettered jobs, the most recent failure first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterListResponse'
+        '401':
+          description: No credential, or one this listener does not accept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: An operator without `platform_operator` or `platform_admin`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: The read failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: |
+            The task-queue producer is not available yet (the worker has
+            not migrated the schema, or the grant is absent). Retryable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/jobs/replay:
+    post:
+      summary: Replay a dead-lettered background job onto its origin queue (ADR-0100)
+      operationId: platformReplayJob
+      description: |
+        Operator surface to re-enqueue a dead-lettered job (the remote
+        equivalent of the local `scripts/by-hand/replay-job.ts`). `job_id` is the
+        opaque dead-letter handle `<job_type>.dlq::<uuid>`. On success the
+        job is re-sent onto the origin queue (the `.dlq` suffix stripped)
+        and `requeued_as` carries the new handle. Not tenant-scoped — a
+        queue-admin operation. platform-api reaches the queue as a
+        producer (no DDL); when that producer is not yet ready the call
+        returns 503.
+
+        ADR-0148 phase 5: class `reversible` — the platform console's "retry", for an operator
+        holding `platform_operator` or `platform_admin`. The re-send and the dead-lettered copy
+        marked replayed commit together, so a job is replayed once: a second replay of it is
+        refused 422 and it leaves `GET /platform/jobs/dead-letters`.
+      security:
+        - OperatorBearerAuth: []
+        - PlatformBearerAuth: []
+      parameters:
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplayJobRequest'
+      responses:
+        '200':
+          description: Job re-enqueued onto its origin queue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplayJobResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: An operator without `platform_operator` or `platform_admin`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found — host/path mismatch OR the job does not exist.
+        '422':
+          description: |
+            Validation failed — malformed body, or `job_id` does not
+            reference a job still dead-lettered (not a `.dlq` handle, or already replayed).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: |
+            The task-queue producer is not available yet (the worker has
+            not migrated the schema, or the grant is absent). Retryable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/lifecycle-intake:
+    post:
+      summary: Durably accept a tenant lifecycle op (ADR-0128)
+      operationId: platformLifecycleIntake
+      description: |
+        The thin, durable entry point for a tenant lifecycle op. platform-api
+        is the SOLE writer of `audit.lifecycle_intake` (the durability
+        authority row). The handler validates the DTO, commits the intake row
+        WRITE-AHEAD, and only then enqueues the non-authoritative
+        `lifecycle.drain` nudge — so it returns `202`: the intent is durably
+        accepted and the drain (running under `zarel_platform`) executes it
+        asynchronously. No provisioning/teardown happens synchronously here
+        (QI-001), and the route is `tenant_name`-keyed only — it never reads
+        the commercial `apps`/`clients`/`accounts` surface (QI-002, no F2).
+
+        `tenant_name` gets the SAME synchronous shape/reserved-name validation
+        as the create route (`TenantName`: a bad or reserved name is
+        rejected `422` at the nginx edge, not accepted `202` to trip the DB `CHECK`
+        asynchronously in the drain). It also gets the delete route's
+        refusal of the control-plane root, `422`, for either op: a
+        `soft_delete` of it would revoke the signer that mints every tenant's
+        tokens, and the root is never provisioned through this intake. `payload` is op-specific and opaque to
+        this route (validated by the drain): `provision` carries
+        `{owner_bounds, owner_user_name, resource_limits}`; `soft_delete`
+        must carry an empty payload (identity only).
+
+        A lost/failed nudge is recoverable — the committed row is the truth and
+        the drain-side reconciler cron re-nudges it. The ONLY failure mode is a
+        failed intake WRITE (nothing durable committed), which returns `500`
+        and is safe to re-post (append-only + idempotent).
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LifecycleIntakeRequest'
+      responses:
+        '202':
+          description: |
+            Intent durably accepted. The intake authority row is committed;
+            the drain executes the op asynchronously.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifecycleIntakeResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not Found — host/path mismatch.
+        '422':
+          description: |
+            Validation failed — malformed body, a bad/reserved `tenant_name`, the
+            control-plane root as `tenant_name`, an unknown `op`, or a non-empty
+            `soft_delete` payload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: |
+            The intake WRITE itself failed — nothing durable committed. The
+            caller may safely re-post (append-only + idempotent).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+# Removed from docs/api/openapi-v1.yaml by this spec:
+#   POST /bootstrap/import  (see spec FR-021)
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Reserved (NOT yet implemented) — SpecKit 006 T066:
+#
+#   POST /platform/tenants/{tenant_name}/signers/rotate
+#
+# Rotation primitive deferred per FR-011 / SC-007. Keys now rotate on a
+# clock: the lifecycle seat's signer maintenance rotates every tenant's key of each
+# purpose once it is older than TENANT_SIGNER_ROTATION_DAYS, and an operator can
+# rotate one on demand with the `tenant-signers rotate --tenant <name> --purpose <p>`
+# command, or revoke it (`tenant-signers revoke …`: the old key is deleted, not retired).
+# TenantSignerRepository.rotate() is atomic; a retired key verifies for its
+# purpose's longest token lifetime; every write NOTIFIES `tenant_signers_changed`,
+# so every process and replica sees it at commit.
+#
+# Reservation conditions for promoting this to a real endpoint:
+#   - Operator audit log requirement (rotation events MUST be observable from
+#     centralized log aggregation, not only from the operator's local shell).
+#   - Authentication/authorization model for the platform caller (today the
+#     command trusts the env-supplied DB credential; the HTTP endpoint
+#     would need PlatformBearerAuth + a capability claim distinguishing
+#     `can_rotate_signer` from generic platform admin).
+# ──────────────────────────────────────────────────────────────────────────────
