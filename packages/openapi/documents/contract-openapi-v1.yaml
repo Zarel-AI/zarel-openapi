@@ -2915,8 +2915,8 @@ paths:
       description: |
         Idempotent. The role's system actions — `view_traces`, `read_checkpoints`, … —
         each optionally bounded by `when`. `public` may hold any of them except
-        `assign_record_owner`, `import_tenant_data`, `issue_credential_codes` and `erase_subject`
-        (400 `pseudo_role_refused`),
+        `assign_record_owner`, `import_tenant_data`, `issue_credential_codes`, `erase_subject` and
+        `answer_flow_callbacks` (400 `pseudo_role_refused`),
         which is how a tenant publishes evidence a third party checks with no account.
         The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the
         owner-role envelope; 403 `owner_role_protected` when it names an owner-seeded
@@ -5512,7 +5512,7 @@ paths:
         `POST` resurrects the tombstone.
 
         Refused with 409 `declaration_has_live_dependents` while the tenant still stores a
-        credential for the namespace (`PUT /runtime/mcp/credentials/{namespace}`): delete the
+        credential for the namespace (`PUT /runtime/credentials/mcp_server/{namespace}`): delete the
         credential first, so a token never outlives the declaration it was bound to.
       tags:
         - contract-plane
@@ -6201,6 +6201,10 @@ paths:
         Refused with 400 when the contract it would leave still names the field — the entity's
         `display_field` or `default_sort`, a referencing field's `display_field`, an expression — in
         the words a publish of that contract would refuse it with.
+
+        Refused with 409 `declaration_has_live_dependents` while a live record still holds a value
+        under the field (move or delete the values first), as the removal of an entity with live
+        records is.
       tags:
         - contract-plane
       parameters:
@@ -6224,6 +6228,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /contract/entities/{entity_name}/fields/{field_name}/transitions:
     parameters:
       - $ref: "#/components/parameters/EntityNamePath"
@@ -7083,8 +7089,10 @@ paths:
         signature — needs `update` of the section of that decision, and waits for that section's approvers like any
         change to it. A change refused is a 403 naming the section.
 
-        The canonical locale (`en`) must validate atomically;
-        other locales fail soft with warnings. `expected_base` is the `base`
+        Every locale's sidecar must validate atomically, and every key it
+        names must be one the contract declares: an invalid sidecar, or a key
+        the contract does not declare, refuses the publication (422).
+        `expected_base` is the `base`
         the snapshot or a preview (`POST /contract/spec/diff`) reported: one
         token over the version of the contract the edit was made against, its
         labels and every row a document declares (a tenant's presentation, an
@@ -7163,7 +7171,7 @@ paths:
                         type: array
                         description: |
                           What the publication observed and did not refuse, as the import found it: a
-                          contract-linter finding, an orphan reference or low locale coverage.
+                          contract-linter finding or low locale coverage.
                         items:
                           $ref: "#/components/schemas/PublishWarning"
                       stripped_grants:
@@ -7265,7 +7273,7 @@ paths:
                         type: array
                         description: |
                           What the publication observed and did not refuse, as the import found it: a
-                          contract-linter finding, an orphan reference or low locale coverage.
+                          contract-linter finding or low locale coverage.
                         items:
                           $ref: "#/components/schemas/PublishWarning"
                       stripped_grants:
@@ -9333,7 +9341,7 @@ components:
       properties:
         code:
           type: string
-          description: Which finding it is, e.g. `orphan_reference`.
+          description: Which finding it is, e.g. `locale_coverage_low`.
         resource:
           type: string
           description: What it is about.
@@ -11342,10 +11350,19 @@ components:
     # ── Typed `data` payload schemas ─────────────────────────────────────────
     # Consumers receive them unwrapped (the SDK strips the {success,data}
     # envelope).
+    Producer:
+      type: string
+      enum: [tenant, capability, platform, parent, derived]
+      description: >-
+        Who produced a declaration (spec 20261216-200929-contract-provenance), and so what may write it,
+        export it, show it to the model or keep it through a REPLACE: `tenant` its own, `capability` an
+        installed capability's contribution, `platform` the tenant's owner envelope, `parent` one the
+        tenant's parent lends, `derived` one derived from another declaration. A kind holds only some of
+        them: an entity or a channel `tenant` or `capability`, a role `tenant`, `capability` or `platform`.
     RoleRecord:
       type: object
       required:
-        [tenant_name, name, is_system, is_owner, i18n, auto_assign, assumable, is_active, created_at, updated_at]
+        [tenant_name, name, producer, i18n, auto_assign, assumable, is_active, created_at, updated_at]
       description: >-
         One role, as every `/contract/roles*` route answers it — list, get, create, replace and
         patch all return this projection, with `i18n` populated on every verb.
@@ -11356,18 +11373,14 @@ components:
       properties:
         tenant_name: { type: string }
         name: { type: string }
-        is_system:
-          type: boolean
+        producer:
+          allOf: [{ $ref: "#/components/schemas/Producer" }]
           description: >-
-            Whose declaration this is — `true` for a role the product owns. NOT authorable:
-            the writer's identity sets it. A write body may echo it back — `RoleWrite` publishes it
-            `readOnly` so read-modify-write need not strip it — and this route ignores it there.
-        is_owner:
-          type: boolean
-          description: >-
-            Whether this is the tenant's owner role, the plan-seeded envelope. Never `true` unless
-            `is_system`: a role a capability contributes is the product's and not the owner's, and
-            nobody is assigned it. NOT authorable, and ignored in a write body as `is_system` is.
+            Who produced this role: `tenant` for the tenant's own, `capability` for one a capability
+            contributes (the product's, and nobody is assigned it), `platform` for the tenant's owner
+            role, the plan-seeded envelope. NOT authorable: the writer's identity sets it. A write body
+            may echo it back — `RoleWrite` publishes it `readOnly` so read-modify-write need not strip
+            it — and this route ignores it there.
         i18n: { $ref: "#/components/schemas/LocalizedContent" }
         auto_assign: { type: boolean }
         assumable:
@@ -11428,7 +11441,7 @@ components:
     ContractGrantActionSystem:
       type: string
       description: What may be granted on the `system` on-path — the runtime system actions.
-      enum: [view_traces, view_flows, manage_credentials, manage_role_assignments, manage_webhooks, manage_plugins, manage_mcp_server, edit_persona, manage_ip_allowlist, manage_credit_topups, manage_sso, verify_channel_binding, assign_record_owner, import_tenant_data, read_checkpoints, read_coverage, issue_credential_codes, view_channel_directives, erase_subject, view_payment_issues, retry_payment_outcome, promote_contract]
+      enum: [view_traces, view_flows, manage_credentials, manage_role_assignments, manage_webhooks, manage_plugins, manage_mcp_server, edit_persona, manage_ip_allowlist, manage_credit_topups, manage_sso, verify_channel_binding, assign_record_owner, import_tenant_data, read_checkpoints, read_coverage, issue_credential_codes, view_channel_directives, erase_subject, view_payment_issues, retry_payment_outcome, promote_contract, answer_flow_callbacks]
     ContractGrantConditionsSystem:
       type: object
       additionalProperties: false
@@ -11477,6 +11490,7 @@ components:
         view_payment_issues: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
         retry_payment_outcome: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
         promote_contract: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
+        answer_flow_callbacks: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
     ContractGrantOnSystem:
       type: object
       additionalProperties: false
@@ -12843,7 +12857,7 @@ components:
           description: >-
             How an `authorization_code` server knows the runtime as a client (ADR-0152 D2):
             `metadata_document` (the client id is the tenant's client metadata document URL) or
-            `pre_registered` (a client stored through `PUT /runtime/mcp/credentials/{namespace}`).
+            `pre_registered` (a client stored through `PUT /runtime/credentials/mcp_server/{namespace}`).
             Required on an `authorization_code` server and refused on any other, with 400.
         auth_scopes:
           type: array
@@ -13244,9 +13258,9 @@ components:
         accepts `null`; `DELETE` is how this surface retires a role.
 
 
-        THE FIVE `readOnly` PROPERTIES ARE WHAT MAKES READ-MODIFY-WRITE WORK HERE. A role's own
-        `GET` answers `is_system`, `is_owner`, `assumable`, `created_at` and `updated_at`, and no write here sets
-        any of them (`assumable` is set by a contract publish), so refusing them would mean a caller has to strip five keys the server just sent.
+        THE FOUR `readOnly` PROPERTIES ARE WHAT MAKES READ-MODIFY-WRITE WORK HERE. A role's own
+        `GET` answers `producer`, `assumable`, `created_at` and `updated_at`, and no write here sets
+        any of them (`assumable` is set by a contract publish), so refusing them would mean a caller has to strip four keys the server just sent.
         They are accepted and IGNORED — not compared against the stored role. Sending one changes
         nothing.
 
@@ -13281,8 +13295,9 @@ components:
             a body that renames the resource must not be applied to the old one."
         auto_assign: { type: boolean }
         is_active: { type: boolean }
-        is_system: { type: boolean, readOnly: true }
-        is_owner: { type: boolean, readOnly: true }
+        producer:
+          allOf: [{ $ref: "#/components/schemas/Producer" }]
+          readOnly: true
         assumable: { type: boolean, readOnly: true }
         created_at: { type: string, format: date-time, readOnly: true }
         updated_at: { type: string, format: date-time, readOnly: true }
@@ -14118,9 +14133,10 @@ components:
           type: string
           minLength: 1
         category:
-          type: string
-          enum: [utility, marketing, authentication]
-          description: The category the provider files the template under. Required when the channel's transport requires it (its descriptor's `template_fields`); refused at publish otherwise.
+          $ref: "#/components/schemas/ContractKebabIdentifier"
+          description: >-
+            The category the provider files the template under, a slug. Which values the channel's transport accepts is its descriptor's
+            (`template_fields`). Publish refuses a missing required category, a value the transport does not accept and a category on a transport that takes none.
         variables:
           type: array
           description: Optional, and `[]` when omitted.
@@ -14231,10 +14247,10 @@ components:
     ContractEntitySummary:
       type: object
       description: >-
-        One entity in the LIST. `record_count` is a live count, not a cached one, and `is_system`
-        says whose declaration this is — `true` for a capability contribution, `false` for the
-        tenant's own. A tenant operator who cannot see that reads a product-owned entity as
-        their own and learns otherwise only from a write that is declined.
+        One entity in the LIST. `record_count` is a live count, not a cached one, and `producer`
+        says who produced the declaration — `capability` for a capability contribution, `tenant`
+        for the tenant's own. A tenant operator who cannot see that reads a product-owned entity as
+        their own and learns otherwise only from a write that is refused.
 
         `fields` is the entity's schema, a read of the contract's `entities` section, so it is
         PRESENT only when the caller holds `entities:read` — the grant `getEntity` and the field
@@ -14242,11 +14258,11 @@ components:
         the caller holds `list` on the entity, since a count enumerates and `list` and `read` are
         distinct powers, and ABSENT for a caller that may only create or read one record. The rest
         of the item is answered to every caller the entity is listed to.
-      required: [name, label, is_system]
+      required: [name, label, producer]
       properties:
         name: { type: string }
         label: { type: string }
-        is_system: { type: boolean }
+        producer: { $ref: "#/components/schemas/Producer" }
         record_count: { type: integer }
         fields:
           type: array
@@ -14270,11 +14286,11 @@ components:
       description: >-
         One entity as `GET /contract/entities/{entity_name}` answers it, resolved at the requested
         locale. `description` is dropped when the tenant records none.
-      required: [name, label, is_system, fields]
+      required: [name, label, producer, fields]
       properties:
         name: { type: string }
         label: { type: string }
-        is_system: { type: boolean }
+        producer: { $ref: "#/components/schemas/Producer" }
         description: { type: string }
         fields:
           type: array
@@ -14430,6 +14446,23 @@ components:
           type: string
           format: uri
           maxLength: 1024
+    ContractEntityRecords:
+      type: object
+      additionalProperties: false
+      description: >-
+        `entities[].records`: the one writer of the entity's records (FR-008), and whether it holds at
+        most one live record (FR-009), refused by the database whoever writes. `writer` absent is
+        `grants`; `capability` is stated only by the capability that contributes an entity, never
+        here. That `sync` is stated exactly beside `writer: sync`, and what each writer refuses, is
+        answered at publish.
+      properties:
+        writer:
+          type: string
+          enum: [grants, data_file, sync]
+        single:
+          type: boolean
+        sync:
+          $ref: "#/components/schemas/ContractEntitySync"
     ContractFieldName:
       type: string
       maxLength: 32
@@ -14818,19 +14851,13 @@ components:
             (ADR-0153). `null` clears it. That it names such a field is answered at publish. Refused
             beside `data_subject: true`: a data subject's records are their own subjects, a
             cross-field rule this flat body does not state.
-        sync:
+        records:
           oneOf:
             - type: "null"
-            - $ref: "#/components/schemas/ContractEntitySync"
+            - $ref: "#/components/schemas/ContractEntityRecords"
           description: >-
-            This entity mirrors an external system, and only the sync door writes it (ADR-0152 D6).
-            What it may not also declare is answered at publish. `null` clears it.
-        seed_owned:
-          type: boolean
-          description: >-
-            The tenant's data file owns this entity's rows: a restore writes each row to what
-            the file states, and no role may hold `create`, `update` or `delete` on it. What it may
-            not also declare is answered at publish.
+            Who writes this entity's records and whether it holds one: `null` is the default,
+            written by grants, many records. What its writer refuses is answered at publish.
 
     ContractEntityReplaceBody:
       type: object
@@ -14847,7 +14874,7 @@ components:
 
         `name` is the PATH identity; a body may repeat it and is refused when it disagrees.
       additionalProperties: false
-      required: [display_field, semantic_triggers, tool_hints, checks, default_sort, data_subject, subject_field, sync, seed_owned]
+      required: [display_field, semantic_triggers, tool_hints, checks, default_sort, data_subject, subject_field, records]
       properties:
         name:
           type: string
@@ -14911,19 +14938,13 @@ components:
             (ADR-0153). `null` clears it. That it names such a field is answered at publish. Refused
             beside `data_subject: true`: a data subject's records are their own subjects, a
             cross-field rule this flat body does not state.
-        sync:
+        records:
           oneOf:
             - type: "null"
-            - $ref: "#/components/schemas/ContractEntitySync"
+            - $ref: "#/components/schemas/ContractEntityRecords"
           description: >-
-            This entity mirrors an external system, and only the sync door writes it (ADR-0152 D6).
-            What it may not also declare is answered at publish. `null` clears it.
-        seed_owned:
-          type: boolean
-          description: >-
-            The tenant's data file owns this entity's rows: a restore writes each row to what
-            the file states, and no role may hold `create`, `update` or `delete` on it. What it may
-            not also declare is answered at publish.
+            Who writes this entity's records and whether it holds one, the whole block: `null` is the
+            default, written by grants, many records. What its writer refuses is answered at publish.
 
     ContractEntityPatchBody:
       type: object
@@ -14950,8 +14971,7 @@ components:
             - required: [default_sort]
             - required: [data_subject]
             - required: [subject_field]
-            - required: [sync]
-            - required: [seed_owned]
+            - required: [records]
       properties:
         name:
           type: string
@@ -15015,19 +15035,13 @@ components:
             (ADR-0153). `null` clears it. That it names such a field is answered at publish. Refused
             beside `data_subject: true`: a data subject's records are their own subjects, a
             cross-field rule this flat body does not state.
-        sync:
+        records:
           oneOf:
             - type: "null"
-            - $ref: "#/components/schemas/ContractEntitySync"
+            - $ref: "#/components/schemas/ContractEntityRecords"
           description: >-
-            This entity mirrors an external system, and only the sync door writes it (ADR-0152 D6).
-            What it may not also declare is answered at publish. `null` clears it.
-        seed_owned:
-          type: boolean
-          description: >-
-            The tenant's data file owns this entity's rows: a restore writes each row to what
-            the file states, and no role may hold `create`, `update` or `delete` on it. What it may
-            not also declare is answered at publish.
+            Who writes this entity's records and whether it holds one, the whole block: `null` is the
+            default, written by grants, many records. What its writer refuses is answered at publish.
     ContractFieldCompute:
       type: object
       additionalProperties: true

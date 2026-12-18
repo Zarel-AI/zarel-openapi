@@ -1,7 +1,7 @@
 # zarel-openapi
 
-The OpenAPI documents of [Zarel](https://zarel.ai), a platform for building AI agents that can only do what your rules allow:
-the rules live in a contract your team writes, and code, not AI, checks every action against it before it runs.
+The OpenAPI documents of [Zarel](https://zarel.ai), a platform for building AI agents.
+What the agent can do and who authorizes it is in a contract, and an engine checks each action against it before it runs: code, not AI.
 
 | package | what it is |
 |---|---|
