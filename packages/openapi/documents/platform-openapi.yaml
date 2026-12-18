@@ -575,77 +575,11 @@ components:
       type: object
       additionalProperties: false
       description: |
-        At most one of `contract` and `source` is sent, and at least one of
-        `contract`, `source`, `services` and `credentials`. `data` is sent only
-        with the `contract` or `source` it is judged by, and `services` never
-        with a `contract`.
+        Exactly one of `contract` and `source` is sent; `data` with either. What
+        the tenant's parent lends it (an LLM service, its grants and its
+        credential) is no part of a birth: the parent lends it through its own
+        door, `PUT /platform/tenants/{tenant_name}/lent/llm-services/{name}`.
       properties:
-        services:
-          type: array
-          minItems: 1
-          maxItems: 8
-          description: |
-            LLM services the tenant is born declaring, each with the roles that
-            may `use` it. platform-api declares them, by name, in the contract it
-            publishes: the `source`'s, over a service of that name the source
-            declares, or, with no `source`, a document holding only these
-            services and their grants. It attests the document it composed in
-            the birth token, so the contract plane holds the platform to it. A
-            `contract` the caller ships is published byte for byte, as the
-            platform ships it, so no service is declared into one. Each
-            credential is written after them.
-          items:
-            type: object
-            additionalProperties: false
-            required: [name, provider, model, priority, use_roles]
-            properties:
-              name:
-                type: string
-                description: The service's name, as a contract's `llm.services[].name`.
-              provider:
-                type: string
-                enum: [anthropic, bedrock, gemini, openai]
-              model:
-                type: string
-                minLength: 1
-                maxLength: 128
-              priority:
-                type: integer
-                minimum: 0
-                description: A lower number is preferred.
-              use_roles:
-                type: array
-                minItems: 1
-                maxItems: 8
-                items:
-                  type: string
-                description: The tenant's roles granted `use` on the service.
-        credentials:
-          type: array
-          minItems: 1
-          maxItems: 8
-          description: |
-            Credentials the tenant is born holding, each for a distinct LLM
-            service its contract in force declares. Each is written after the
-            publish, if any, and before the data, by `PUT
-            /runtime/llm/credentials/{service}` on the tenant's runtime plane,
-            under a birth token that attests that one credential (the digest of
-            its service and body), so the plane refuses any other key or
-            service. A key is sent to the tenant only: platform-api never logs,
-            keeps or answers it. A service the contract does not declare, or a
-            body its provider refuses, is refused 422 (`birth-setup-refused`).
-          items:
-            type: object
-            additionalProperties: false
-            required: [service, credential]
-            properties:
-              service:
-                type: string
-                description: The LLM service's name, as the tenant's contract declares it.
-              credential:
-                type: object
-                additionalProperties: true
-                description: The credential route's body for the service's provider (`{ apiKey }`, and what else the provider reads). OPEN, judged by the provider's credential schema.
         source:
           type: object
           additionalProperties: false
@@ -700,6 +634,42 @@ components:
             nothing, so a call that comes again converges). OPEN: its keys
             are the tenant's own records, judged by its contract. Absent,
             nothing is imported.
+    LendLlmServiceRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, model, priority, use_roles, credential]
+      description: |
+        The LLM service a parent lends the tenant it created, the tenant's roles
+        that may `use` it, and the service's credential.
+      properties:
+        provider:
+          type: string
+          description: >-
+            The provider's id in the deployment's LLM registry. A provider the deployment did not install is
+            refused 422.
+        model:
+          type: string
+          minLength: 1
+          maxLength: 128
+        priority:
+          type: integer
+          minimum: 0
+          description: A lower number is preferred.
+        use_roles:
+          type: array
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items:
+            type: string
+          description: The tenant's roles granted `use` on the service. A name that is no role of the tenant is refused 422.
+        credential:
+          type: object
+          additionalProperties: true
+          description: |
+            The credential route's body for the service's provider (`{ apiKey }`, and what else the provider
+            reads). OPEN, judged by the provider's credential schema on the tenant's runtime plane. Sent to the
+            tenant only: platform-api never logs, keeps or answers it.
     CopyScope:
       type: string
       enum: [contract, data]
@@ -763,15 +733,10 @@ components:
     BirthSetupResponse:
       type: object
       additionalProperties: false
-      required: [tenant_name, import, source, credentials_written]
+      required: [tenant_name, import, source]
       properties:
         tenant_name:
           type: string
-        credentials_written:
-          type: array
-          items:
-            type: string
-          description: The services whose credential was written, in the order shipped. Names only, never a key.
         source:
           description: The tenant and published version the contract was read at, or `null` when the caller shipped it, or none.
           oneOf:
@@ -1343,8 +1308,8 @@ paths:
       summary: Set a tenant up as the platform's birth principal
       operationId: platformBirthSetup
       description: |
-        Publishes the contract the caller ships into the tenant, if any, then
-        writes the credentials it ships, then imports its data, as the
+        Publishes the contract the caller ships into the tenant, or the one it
+        reads from a source, then imports its data, if any, as the
         platform's birth principal (`platform@birth`), a
         fixed principal no caller names. It answers what the tenant's planes
         did, never a token: the principal's tokens are minted, used and
@@ -1352,7 +1317,7 @@ paths:
         platform for what was done. The tenant's planes admit the principal
         only while the tenant is being born (`contract.tenants.birth_ends_at`),
         so the call is refused once that window is over. A publish that waits
-        for approvers writes no credential and imports nothing.
+        for approvers imports nothing.
       security:
         - PlatformBearerAuth: []
         - PlatformClientBearerAuth: []
@@ -1376,7 +1341,7 @@ paths:
               $ref: '#/components/schemas/BirthSetupRequest'
       responses:
         '200':
-          description: The contract is in force, the credentials (if any) written, and the data (if any) imported.
+          description: The contract is in force, and the data (if any) imported.
           content:
             application/json:
               schema:
@@ -1420,6 +1385,144 @@ paths:
           description: |
             A tenant plane, or the platform's own signer or read, could not
             answer. Nothing says the document is wrong: a retry may pass.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /platform/tenants/{tenant_name}/lent/llm-services/{name}:
+    put:
+      summary: Lend a tenant this tenant created an LLM service
+      operationId: platformLendLlmService
+      description: |
+        The parent's door. The caller's credential acts for the tenant that created `tenant_name`, and
+        lends it an LLM service, the `use` grants of the tenant's roles named, and the service's
+        credential. The service and its grants are written as the PARENT's: the tenant reads and uses
+        them under those grants, but its own plane cannot change or remove them, nor remove a role a lent
+        grant names, and a copy of the tenant carries none of them. The move is recorded as a version of
+        the tenant's contract. The credential is written after the declaration, on the tenant's own
+        credential route, as the platform's parent principal (`platform@parent`) under a token that
+        attests that one credential. Not bounded to the tenant's birth. A set: sent again, it converges,
+        and a role no longer named loses its grant.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          description: The tenant lent the service, one the caller's tenant created.
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: path
+          name: name
+          required: true
+          description: The service's name, as a contract's `llm.services[].name`.
+          schema:
+            type: string
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LendLlmServiceRequest'
+      responses:
+        '204':
+          description: The service, its grants and its credential are lent.
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: The tenant is not one the caller's tenant created, or does not exist (`not_found`). Empty body.
+        '409':
+          description: |
+            Conflict, named by `error.code` — the name is a service the tenant declared itself, which a
+            loan never takes (`tenant-owned`), or the tenant is suspended (`tenant-not-active`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            A malformed path or body, a provider the deployment did not install, or a role that is no
+            role of the tenant (`VALIDATION_FAILED`), or the tenant's credential route refused the
+            credential for good (`lend-refused`); a service this request declared is then withdrawn, so a
+            refused loan leaves nothing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: A write could not be carried out. Nothing says the request is wrong; sent again, it converges.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      summary: Withdraw an LLM service lent to a tenant this tenant created
+      operationId: platformWithdrawLlmService
+      description: |
+        Withdraws what `PUT` lent: the credential first, then the service and its grants. The same
+        caller as `PUT`.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: path
+          name: name
+          required: true
+          schema:
+            type: string
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: The service is no longer lent.
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: |
+            The tenant is not one the caller's tenant created, or does not exist, or holds no service of
+            that name the caller's tenant lent it (`not_found`). Empty body.
+        '409':
+          description: |
+            Conflict, named by `error.code` — the name is a service the tenant declared itself
+            (`tenant-owned`), the tenant is suspended (`tenant-not-active`), or a conversation pinned to
+            the service is still active, so neither its credential nor the service is removed (`in-use`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: A malformed path (`VALIDATION_FAILED`), or the tenant's credential route refused the removal (`lend-refused`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: A write could not be carried out. Sent again, it converges.
           content:
             application/json:
               schema:

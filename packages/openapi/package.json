@@ -1,6 +1,6 @@
 {
     "name": "@zarel-ai/openapi",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "The engine's OpenAPI documents (the platform surface, the runtime plane and the contract plane), published so a consumer pins them like any other engine artifact.",
     "license": "MIT",
     "author": {
