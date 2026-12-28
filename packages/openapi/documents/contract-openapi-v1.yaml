@@ -55,8 +55,8 @@ info:
     publish or discard it).
 
     Two families stay live, because they decide no verdict: the tenant's
-    presentation (`/contract/metadata`) and channel credentials
-    (`/contract/channels/credentials`). A metadata write that names
+    presentation (`/contract/metadata`) and a channel's ingress keys
+    (`/contract/channels/keys`). A metadata write that names
     `spec_version` is the exception: that column is contract, so the write is an
     edit of the draft.
 
@@ -1683,7 +1683,7 @@ paths:
           $ref: "#/components/responses/GrantVersionMismatch"
         "428":
           $ref: "#/components/responses/GrantVersionRequired"
-  /contract/authorization/{role}/channels/credentials:
+  /contract/authorization/{role}/channels/keys:
     parameters:
       - name: role
         in: path
@@ -1692,8 +1692,8 @@ paths:
           $ref: "#/components/schemas/ContractRoleName"
         description: Role the grants belong to — a VALUE, mirroring the authored contract shape
     get:
-      operationId: getGrantOnChannelsCredentials
-      summary: Read the grant on `channels/credentials`
+      operationId: getGrantOnChannelsKeys
+      summary: Read the grant on `channels/keys`
       tags:
         - contract-plane
       parameters:
@@ -1708,8 +1708,8 @@ paths:
         "400":
           $ref: "#/components/responses/UnsupportedLocaleError"
     put:
-      operationId: putGrantOnChannelsCredentials
-      summary: Replace the grant on `channels/credentials`
+      operationId: putGrantOnChannelsKeys
+      summary: Replace the grant on `channels/keys`
       description: |
         Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
         one, so a grant that does not exist is a 404. The plan is the ceiling: 403
@@ -1736,8 +1736,8 @@ paths:
         "428":
           $ref: "#/components/responses/GrantVersionRequired"
     patch:
-      operationId: patchGrantOnChannelsCredentials
-      summary: Merge actions into the grant on `channels/credentials`
+      operationId: patchGrantOnChannelsKeys
+      summary: Merge actions into the grant on `channels/keys`
       tags:
         - contract-plane
       parameters:
@@ -1759,105 +1759,8 @@ paths:
         "428":
           $ref: "#/components/responses/GrantVersionRequired"
     delete:
-      operationId: deleteGrantOnChannelsCredentials
-      summary: Remove the grant, or some of its actions, on `channels/credentials`
-      tags:
-        - contract-plane
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
-        - $ref: "#/components/parameters/GrantIfMatch"
-        - $ref: "#/components/parameters/GrantActionsToRemove"
-      responses:
-        "200":
-          $ref: "#/components/responses/GrantRead"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "412":
-          $ref: "#/components/responses/GrantVersionMismatch"
-        "428":
-          $ref: "#/components/responses/GrantVersionRequired"
-  /contract/authorization/{role}/api-keys:
-    parameters:
-      - name: role
-        in: path
-        required: true
-        schema:
-          $ref: "#/components/schemas/ContractRoleName"
-        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
-    get:
-      operationId: getGrantOnApiKeys
-      summary: Read the grant on `api_keys`
-      tags:
-        - contract-plane
-      parameters:
-        - $ref: "#/components/parameters/Locale"
-      responses:
-        "200":
-          $ref: "#/components/responses/GrantRead"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "400":
-          $ref: "#/components/responses/UnsupportedLocaleError"
-    put:
-      operationId: putGrantOnApiKeys
-      summary: Replace the grant on `api_keys`
-      description: |
-        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
-        one, so a grant that does not exist is a 404. The plan is the ceiling: 403
-        `ceiling_exceeded` when the grant exceeds the owner-role envelope; 403 `owner_role_protected` when it
-        names an owner-seeded role.
-      tags:
-        - contract-plane
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
-        - $ref: "#/components/parameters/GrantIfMatch"
-      requestBody:
-        $ref: "#/components/requestBodies/ContractGrantConfig"
-      responses:
-        "200":
-          $ref: "#/components/responses/GrantRead"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "412":
-          $ref: "#/components/responses/GrantVersionMismatch"
-        "428":
-          $ref: "#/components/responses/GrantVersionRequired"
-    patch:
-      operationId: patchGrantOnApiKeys
-      summary: Merge actions into the grant on `api_keys`
-      tags:
-        - contract-plane
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
-        - $ref: "#/components/parameters/GrantIfMatch"
-      requestBody:
-        $ref: "#/components/requestBodies/ContractGrantConfig"
-      responses:
-        "200":
-          $ref: "#/components/responses/GrantRead"
-        "400":
-          $ref: "#/components/responses/BadRequest"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "412":
-          $ref: "#/components/responses/GrantVersionMismatch"
-        "428":
-          $ref: "#/components/responses/GrantVersionRequired"
-    delete:
-      operationId: deleteGrantOnApiKeys
-      summary: Remove the grant, or some of its actions, on `api_keys`
+      operationId: deleteGrantOnChannelsKeys
+      summary: Remove the grant, or some of its actions, on `channels/keys`
       tags:
         - contract-plane
       parameters:
@@ -2246,6 +2149,103 @@ paths:
     delete:
       operationId: deleteGrantOnIdentity
       summary: Remove the grant, or some of its actions, on `identity`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/GrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/identity/keys:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnIdentityKeys
+      summary: Read the grant on `identity/keys`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/GrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnIdentityKeys
+      summary: Replace the grant on `identity/keys`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. The plan is the ceiling: 403
+        `ceiling_exceeded` when the grant exceeds the owner-role envelope; 403 `owner_role_protected` when it
+        names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantConfig"
+      responses:
+        "200":
+          $ref: "#/components/responses/GrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnIdentityKeys
+      summary: Merge actions into the grant on `identity/keys`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantConfig"
+      responses:
+        "200":
+          $ref: "#/components/responses/GrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnIdentityKeys
+      summary: Remove the grant, or some of its actions, on `identity/keys`
       tags:
         - contract-plane
       parameters:
@@ -2875,6 +2875,2113 @@ paths:
           $ref: "#/components/responses/GrantVersionMismatch"
         "428":
           $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/audit/traces:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnAuditTraces
+      summary: Read the grant on `audit/traces`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnAuditTraces
+      summary: Replace the grant on `audit/traces`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `audit/traces` is a runtime resource (Traces),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read every trace, its events and its evidence bundle, refused writes included.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnAuditTraces
+      summary: Merge actions into the grant on `audit/traces`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnAuditTraces
+      summary: Remove the grant, or some of its actions, on `audit/traces`
+      description: |
+        Revokes every verb the role holds on `audit/traces` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/audit/refusals:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnAuditRefusals
+      summary: Read the grant on `audit/refusals`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnAuditRefusals
+      summary: Replace the grant on `audit/refusals`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `audit/refusals` is a runtime resource (Refused writes),
+        and a grant on it is a verb of its own:
+
+        - `update`: Mark a refused write as a case every later proposal of the contract is run against, and take the mark back. Refused to `owner` and `public` (400 `pseudo_role_refused`).
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnAuditRefusals
+      summary: Merge actions into the grant on `audit/refusals`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnAuditRefusals
+      summary: Remove the grant, or some of its actions, on `audit/refusals`
+      description: |
+        Revokes every verb the role holds on `audit/refusals` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/audit/checkpoints:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnAuditCheckpoints
+      summary: Read the grant on `audit/checkpoints`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnAuditCheckpoints
+      summary: Replace the grant on `audit/checkpoints`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `audit/checkpoints` is a runtime resource (Chain checkpoints),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read each chain's signed checkpoints and their anchors, and no event.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnAuditCheckpoints
+      summary: Merge actions into the grant on `audit/checkpoints`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnAuditCheckpoints
+      summary: Remove the grant, or some of its actions, on `audit/checkpoints`
+      description: |
+        Revokes every verb the role holds on `audit/checkpoints` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/audit/coverage:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnAuditCoverage
+      summary: Read the grant on `audit/coverage`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnAuditCoverage
+      summary: Replace the grant on `audit/coverage`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `audit/coverage` is a runtime resource (Audit coverage),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read how many of the recorded writes a chain event attests.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnAuditCoverage
+      summary: Merge actions into the grant on `audit/coverage`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnAuditCoverage
+      summary: Remove the grant, or some of its actions, on `audit/coverage`
+      description: |
+        Revokes every verb the role holds on `audit/coverage` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/flows/instances:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnFlowsInstances
+      summary: Read the grant on `flows/instances`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnFlowsInstances
+      summary: Replace the grant on `flows/instances`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `flows/instances` is a runtime resource (Flow runs),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read the runs, events and callbacks of every flow, whoever started them.
+        - `answer`: Answer a flow callback of a run the caller did not start. Refused to `owner` and `public` (400 `pseudo_role_refused`).
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadAnswer"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnFlowsInstances
+      summary: Merge actions into the grant on `flows/instances`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadAnswer"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnFlowsInstances
+      summary: Remove the grant, or some of its actions, on `flows/instances`
+      description: |
+        Revokes every verb the role holds on `flows/instances` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/schedules/firings:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnSchedulesFirings
+      summary: Read the grant on `schedules/firings`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnSchedulesFirings
+      summary: Replace the grant on `schedules/firings`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `schedules/firings` is a runtime resource (Schedule activity),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read each schedule's firings, what they ran and its next slots.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnSchedulesFirings
+      summary: Merge actions into the grant on `schedules/firings`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnSchedulesFirings
+      summary: Remove the grant, or some of its actions, on `schedules/firings`
+      description: |
+        Revokes every verb the role holds on `schedules/firings` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/roles/assignments:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnRolesAssignments
+      summary: Read the grant on `roles/assignments`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnRolesAssignments
+      summary: Replace the grant on `roles/assignments`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `roles/assignments` is a runtime resource (Role assignments),
+        and a grant on it is a verb of its own:
+
+        - `update`: Grant, change and revoke a person's role.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnRolesAssignments
+      summary: Merge actions into the grant on `roles/assignments`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnRolesAssignments
+      summary: Remove the grant, or some of its actions, on `roles/assignments`
+      description: |
+        Revokes every verb the role holds on `roles/assignments` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/credentials/llm-service:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnCredentialsLlmService
+      summary: Read the grant on `credentials/llm_service`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnCredentialsLlmService
+      summary: Replace the grant on `credentials/llm_service`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `credentials/llm_service` is a runtime resource (LLM service credentials),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read the credential of an LLM service, masked, and what a write of one takes.
+        - `update`: Set and remove the credential of an LLM service. It takes `providers`, always written.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdateProviders"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnCredentialsLlmService
+      summary: Merge actions into the grant on `credentials/llm_service`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdateProviders"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnCredentialsLlmService
+      summary: Remove the grant, or some of its actions, on `credentials/llm_service`
+      description: |
+        Revokes every verb the role holds on `credentials/llm_service` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/credentials/embedding-service:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnCredentialsEmbeddingService
+      summary: Read the grant on `credentials/embedding_service`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnCredentialsEmbeddingService
+      summary: Replace the grant on `credentials/embedding_service`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `credentials/embedding_service` is a runtime resource (Embedding service credentials),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read the credential of an embedding service, masked, and what a write of one takes.
+        - `update`: Set and remove the credential of an embedding service. It takes `providers`, always written.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdateProviders"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnCredentialsEmbeddingService
+      summary: Merge actions into the grant on `credentials/embedding_service`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdateProviders"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnCredentialsEmbeddingService
+      summary: Remove the grant, or some of its actions, on `credentials/embedding_service`
+      description: |
+        Revokes every verb the role holds on `credentials/embedding_service` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/credentials/mcp-server:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnCredentialsMcpServer
+      summary: Read the grant on `credentials/mcp_server`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnCredentialsMcpServer
+      summary: Replace the grant on `credentials/mcp_server`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `credentials/mcp_server` is a runtime resource (MCP server credentials),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read the credential of an MCP server, masked, and what a write of one takes.
+        - `update`: Set and remove the credential of an MCP server.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnCredentialsMcpServer
+      summary: Merge actions into the grant on `credentials/mcp_server`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnCredentialsMcpServer
+      summary: Remove the grant, or some of its actions, on `credentials/mcp_server`
+      description: |
+        Revokes every verb the role holds on `credentials/mcp_server` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/credentials/payment-service:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnCredentialsPaymentService
+      summary: Read the grant on `credentials/payment_service`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnCredentialsPaymentService
+      summary: Replace the grant on `credentials/payment_service`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `credentials/payment_service` is a runtime resource (Payment service credentials),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read the credential of a payment service, masked, and what a write of one takes.
+        - `update`: Set and remove the credential of a payment service.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnCredentialsPaymentService
+      summary: Merge actions into the grant on `credentials/payment_service`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnCredentialsPaymentService
+      summary: Remove the grant, or some of its actions, on `credentials/payment_service`
+      description: |
+        Revokes every verb the role holds on `credentials/payment_service` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/credentials/identity-upstream:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnCredentialsIdentityUpstream
+      summary: Read the grant on `credentials/identity_upstream`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnCredentialsIdentityUpstream
+      summary: Replace the grant on `credentials/identity_upstream`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `credentials/identity_upstream` is a runtime resource (Identity upstream credentials),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read the credential of an identity upstream, masked, and what a write of one takes.
+        - `update`: Set and remove the credential of an identity upstream.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnCredentialsIdentityUpstream
+      summary: Merge actions into the grant on `credentials/identity_upstream`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnCredentialsIdentityUpstream
+      summary: Remove the grant, or some of its actions, on `credentials/identity_upstream`
+      description: |
+        Revokes every verb the role holds on `credentials/identity_upstream` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/credentials/channel:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnCredentialsChannel
+      summary: Read the grant on `credentials/channel`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnCredentialsChannel
+      summary: Replace the grant on `credentials/channel`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `credentials/channel` is a runtime resource (Channel credentials),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read the credential of a channel, masked, and what a write of one takes.
+        - `update`: Set and remove the credential of a channel.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnCredentialsChannel
+      summary: Merge actions into the grant on `credentials/channel`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeReadUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnCredentialsChannel
+      summary: Remove the grant, or some of its actions, on `credentials/channel`
+      description: |
+        Revokes every verb the role holds on `credentials/channel` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/identity/codes:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnIdentityCodes
+      summary: Read the grant on `identity/codes`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnIdentityCodes
+      summary: Replace the grant on `identity/codes`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `identity/codes` is a runtime resource (Credential codes),
+        and a grant on it is a verb of its own:
+
+        - `create`: Issue the code that sets or resets another person's password. Refused to `owner` and `public` (400 `pseudo_role_refused`).
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeCreate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnIdentityCodes
+      summary: Merge actions into the grant on `identity/codes`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeCreate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnIdentityCodes
+      summary: Remove the grant, or some of its actions, on `identity/codes`
+      description: |
+        Revokes every verb the role holds on `identity/codes` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/events/subscriptions:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnEventsSubscriptions
+      summary: Read the grant on `events/subscriptions`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnEventsSubscriptions
+      summary: Replace the grant on `events/subscriptions`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `events/subscriptions` is a runtime resource (Webhook subscriptions),
+        and a grant on it is a verb of its own:
+
+        - `update`: Create, change and remove a webhook subscription, and read a delivery's payload.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnEventsSubscriptions
+      summary: Merge actions into the grant on `events/subscriptions`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeUpdate"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnEventsSubscriptions
+      summary: Remove the grant, or some of its actions, on `events/subscriptions`
+      description: |
+        Revokes every verb the role holds on `events/subscriptions` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/channels/bindings:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnChannelsBindings
+      summary: Read the grant on `channels/bindings`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnChannelsBindings
+      summary: Replace the grant on `channels/bindings`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `channels/bindings` is a runtime resource (Channel bindings),
+        and a grant on it is a verb of its own:
+
+        - `verify`: Attest that a channel account is the person it is bound to, which elevates what that account sends to that person. Refused to `owner` and `public` (400 `pseudo_role_refused`).
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeVerify"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnChannelsBindings
+      summary: Merge actions into the grant on `channels/bindings`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeVerify"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnChannelsBindings
+      summary: Remove the grant, or some of its actions, on `channels/bindings`
+      description: |
+        Revokes every verb the role holds on `channels/bindings` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/channels/directives:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnChannelsDirectives
+      summary: Read the grant on `channels/directives`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnChannelsDirectives
+      summary: Replace the grant on `channels/directives`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `channels/directives` is a runtime resource (Channel outbox),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read what was sent, refused or left unanswered on each channel: metadata only.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnChannelsDirectives
+      summary: Merge actions into the grant on `channels/directives`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnChannelsDirectives
+      summary: Remove the grant, or some of its actions, on `channels/directives`
+      description: |
+        Revokes every verb the role holds on `channels/directives` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/payments/issues:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnPaymentsIssues
+      summary: Read the grant on `payments/issues`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnPaymentsIssues
+      summary: Replace the grant on `payments/issues`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `payments/issues` is a runtime resource (Payment issues),
+        and a grant on it is a verb of its own:
+
+        - `read`: Read what payments left unsettled: metadata only.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnPaymentsIssues
+      summary: Merge actions into the grant on `payments/issues`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRead"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnPaymentsIssues
+      summary: Remove the grant, or some of its actions, on `payments/issues`
+      description: |
+        Revokes every verb the role holds on `payments/issues` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/payments/transactions:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnPaymentsTransactions
+      summary: Read the grant on `payments/transactions`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnPaymentsTransactions
+      summary: Replace the grant on `payments/transactions`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `payments/transactions` is a runtime resource (Payment transactions),
+        and a grant on it is a verb of its own:
+
+        - `retry`: Run again an outcome the write floor refused on a charge the provider settled.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRetry"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnPaymentsTransactions
+      summary: Merge actions into the grant on `payments/transactions`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeRetry"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnPaymentsTransactions
+      summary: Remove the grant, or some of its actions, on `payments/transactions`
+      description: |
+        Revokes every verb the role holds on `payments/transactions` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+  /contract/authorization/{role}/records:
+    parameters:
+      - name: role
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ContractRoleName"
+        description: Role the grants belong to — a VALUE, mirroring the authored contract shape
+    get:
+      operationId: getGrantOnRecords
+      summary: Read the grant on `records`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/Locale"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "400":
+          $ref: "#/components/responses/UnsupportedLocaleError"
+    put:
+      operationId: putGrantOnRecords
+      summary: Replace the grant on `records`
+      description: |
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `records` is a runtime resource (Records of every entity),
+        and a grant on it is a verb of its own:
+
+        - `assign_owner`: Create a record of any entity owned by someone else, as a restore or a seed does. Refused to `owner` and `public` (400 `pseudo_role_refused`).
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeAssignOwner"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    patch:
+      operationId: patchGrantOnRecords
+      summary: Merge actions into the grant on `records`
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+      requestBody:
+        $ref: "#/components/requestBodies/ContractGrantRuntimeAssignOwner"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRead"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
+    delete:
+      operationId: deleteGrantOnRecords
+      summary: Remove the grant, or some of its actions, on `records`
+      description: |
+        Revokes every verb the role holds on `records` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/GrantIfMatch"
+        - $ref: "#/components/parameters/GrantActionsToRemove"
+      responses:
+        "200":
+          $ref: "#/components/responses/RuntimeGrantRemoved"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/GrantVersionMismatch"
+        "428":
+          $ref: "#/components/responses/GrantVersionRequired"
   /contract/authorization/{role}/system:
     parameters:
       - name: role
@@ -2892,17 +4999,7 @@ paths:
         - $ref: "#/components/parameters/Locale"
       responses:
         "200":
-          description: The role's grant on `system`.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/SuccessEnvelope"
-                  - type: object
-                    required: [data]
-                    properties:
-                      data:
-                        $ref: "#/components/schemas/ContractGrantOnSystem"
+          $ref: "#/components/responses/RuntimeGrantRead"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
@@ -2913,34 +5010,25 @@ paths:
       operationId: putGrantOnSystem
       summary: Replace the grant on `system`
       description: |
-        Idempotent. The role's system actions — `view_traces`, `read_checkpoints`, … —
-        each optionally bounded by `when`. `public` may hold any of them except
-        `assign_record_owner`, `import_tenant_data`, `issue_credential_codes`, `erase_subject` and
-        `answer_flow_callbacks` (400 `pseudo_role_refused`),
-        which is how a tenant publishes evidence a third party checks with no account.
-        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the
-        owner-role envelope; 403 `owner_role_protected` when it names an owner-seeded
-        role.
+        Replaces the grant at the version `If-Match` states; `POST` on the role is what creates
+        one, so a grant that does not exist is a 404. `system` is a runtime resource (The tenant as a whole),
+        and a grant on it is a verb of its own:
+
+        - `import_tenant_data`: Import a snapshot of the tenant's data; each record and role assignment it carries is still judged by its own door. Refused to `owner` and `public` (400 `pseudo_role_refused`).
+        - `promote_contract`: Ask for the attested contract of a tenant that granted this one a copy, to publish it on this tenant.
+
+        The plan is the ceiling: 403 `ceiling_exceeded` when the grant exceeds the owner-role
+        envelope; 403 `owner_role_protected` when it names an owner-seeded role.
       tags:
         - contract-plane
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/GrantIfMatch"
       requestBody:
-        $ref: "#/components/requestBodies/ContractGrantSystem"
+        $ref: "#/components/requestBodies/ContractGrantRuntimeImportTenantDataPromoteContract"
       responses:
         "200":
-          description: The role's grant on `system`.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/SuccessEnvelope"
-                  - type: object
-                    required: [data]
-                    properties:
-                      data:
-                        $ref: "#/components/schemas/ContractGrantOnSystem"
+          $ref: "#/components/responses/RuntimeGrantRead"
         "400":
           $ref: "#/components/responses/BadRequest"
         "403":
@@ -2960,20 +5048,10 @@ paths:
         - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/GrantIfMatch"
       requestBody:
-        $ref: "#/components/requestBodies/ContractGrantSystem"
+        $ref: "#/components/requestBodies/ContractGrantRuntimeImportTenantDataPromoteContract"
       responses:
         "200":
-          description: The role's grant on `system`.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/SuccessEnvelope"
-                  - type: object
-                    required: [data]
-                    properties:
-                      data:
-                        $ref: "#/components/schemas/ContractGrantOnSystem"
+          $ref: "#/components/responses/RuntimeGrantRead"
         "400":
           $ref: "#/components/responses/BadRequest"
         "403":
@@ -2988,9 +5066,9 @@ paths:
       operationId: deleteGrantOnSystem
       summary: Remove the grant, or some of its actions, on `system`
       description: |
-        Revokes every system action the role holds — for `public`, what the tenant
-        published to anonymous readers — or, with `actions`, only those. The revocation
-        reaches every runtime's authorization projection through the schema-change notification.
+        Revokes every verb the role holds on `system` (for `public`, what was published to
+        anonymous readers) or, with `actions`, only those. The revocation reaches every runtime's
+        authorization projection through the schema-change notification.
       tags:
         - contract-plane
       parameters:
@@ -2999,23 +5077,7 @@ paths:
         - $ref: "#/components/parameters/GrantActionsToRemove"
       responses:
         "200":
-          description: The grant was removed (`message`), or the named actions were, and `data` is what remains.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/SuccessEnvelope"
-                  - type: object
-                    required: [data]
-                    properties:
-                      data:
-                        oneOf:
-                          - type: object
-                            additionalProperties: false
-                            required: [message]
-                            properties:
-                              message: { type: string }
-                          - $ref: "#/components/schemas/ContractGrantOnSystem"
+          $ref: "#/components/responses/RuntimeGrantRemoved"
         "400":
           $ref: "#/components/responses/BadRequest"
         "403":
@@ -3033,7 +5095,7 @@ paths:
       summary: Read the tenant's owner/ceiling envelope
       description: |
         Read-only introspection of the platform-seeded owner role names and the
-        contract-section/system grants they hold — the ceiling a role's grants are
+        contract-section and runtime-resource grants they hold — the ceiling a role's grants are
         held to (`ceiling_exceeded`). A tenant with no owner role answers an empty
         envelope.
       responses:
@@ -3422,6 +5484,126 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
   # The semantic plane's granular write: one label row, set whole.
+  /contract/locales:
+    get:
+      operationId: listLocales
+      summary: The languages this environment offers
+      description: >-
+        The one list of languages a contract's words may be written in, canonical language first.
+        Needs `read` of the `labels` section.
+      tags:
+        - contract-plane
+      responses:
+        "200":
+          description: The languages offered.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ContractLocales"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /contract/schedules:
+    get:
+      operationId: listSchedules
+      summary: Every schedule the contract declares, with its zone and the rules that react to it
+      description: >-
+        Each schedule with its words in every locale, its cron, the zone it is read in (the schedule's own, else the contract's)
+        and the rules that react to it with what they do. The declaration alone; when each fired and
+        fires next is `GET /runtime/schedules`. Needs `read` of the `schedules` section;
+        `reactions` is absent without `read` of `events`, the section the rules are of.
+      tags:
+        - contract-plane
+      responses:
+        "200":
+          description: The declared schedules.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ContractSchedules"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /contract/labels:
+    get:
+      operationId: listLabels
+      summary: Every element that carries words, with its text in every locale
+      description: >-
+        One read of the whole labels table: a row per element that carries words, a cell per
+        language offered (`null` where that language says nothing yet). The elements are those the
+        canonical language states, the same definition the coverage report and a locale file's
+        validation use. Needs `read` of the `labels` section; an element whose owning section the
+        caller may not read is left out.
+      tags:
+        - contract-plane
+      responses:
+        "200":
+          description: The labels table.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ContractLabelTable"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /contract/labels/{locale}:
+    parameters:
+      - name: locale
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: putLocaleFile
+      summary: Stage a locale file into the draft in one write
+      description: >-
+        The file is the whole truth of its locale, as a publication's sidecar is: every element it
+        states is set, and every element of that locale it does not state is deleted, so a removed
+        text shows in the draft's diff. An element that carries no words is refused, every one
+        named, and nothing is written. It is an edit of the caller's draft like any granular
+        write, charged by the one label diff it makes: the same rule as a single label.
+      tags:
+        - contract-plane
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContractLocaleFile"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: How many labels the file set and removed.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/ContractLocaleFileResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /contract/labels/{locale}/{element_type}/{element_name}:
     parameters:
       - name: locale
@@ -4930,16 +7112,16 @@ paths:
           $ref: "#/components/responses/NotFound"
         "400":
           $ref: "#/components/responses/BadRequest"
-  # ── Channel-ingress credentials ────────────────────
-  # Contract-plane STATE, not contract content: channel-ingress credential
-  # issuance + revocation. No `contract_version` bump (as with API keys).
-  # Every mutation authorizes under the section scope `channels/credentials`,
+  # ── A channel's ingress keys ───────────────────────
+  # Contract-plane STATE, not contract content: the issuance and revocation of
+  # the credential a channel's adapter presents. No `contract_version` bump (as with API keys).
+  # Every mutation authorizes under the section scope `channels/keys`,
   # and a read asks that section's `read`, like every other contract
   # section. (Namespaces + transports are fixed by Zarel — no routes.)
-  /contract/channels/credentials:
+  /contract/channels/keys:
     get:
-      operationId: listChannelCredentials
-      summary: List issued channel-ingress credentials (metadata only)
+      operationId: listChannelKeys
+      summary: List a channel's issued ingress keys (metadata only)
       description: |
         Returns credential metadata (`jti`) only — the JWT itself is returned ONCE at
         issuance and is never stored, so it can never be re-read here.
@@ -4960,8 +7142,8 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
     post:
-      operationId: issueChannelCredential
-      summary: Issue a channel-ingress credential
+      operationId: issueChannelKey
+      summary: Issue a channel's ingress key
       description: |
         Mints the `channel`-class credential the channels transition adapter presents to the
         four `/runtime/channels/*` channel-ops routes.
@@ -4984,7 +7166,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ChannelCredentialIssueRequest"
+              $ref: "#/components/schemas/ChannelKeyIssueRequest"
       responses:
         "201":
           $ref: "#/components/responses/OkEnvelope"
@@ -5014,12 +7196,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-  /contract/channels/credentials/{jti}:
+  /contract/channels/keys/{jti}:
     parameters:
-      - $ref: "#/components/parameters/ChannelCredentialJtiPath"
+      - $ref: "#/components/parameters/ChannelKeyJtiPath"
     delete:
-      operationId: revokeChannelCredential
-      summary: Revoke an issued channel-ingress credential
+      operationId: revokeChannelKey
+      summary: Revoke an issued ingress key of a channel
       tags:
         - contract-plane
       parameters:
@@ -5083,10 +7265,10 @@ paths:
           $ref: "#/components/responses/Forbidden"
   # ── The tenant's API keys (ADR-0151 D3, Amendment 1) ─────────────────────
   # Contract-plane STATE, issued directly, never through a draft. `read` on the
-  # section `api_keys` lists them; `update` creates and revokes them. A key's
+  # section `identity/keys` lists them; `update` creates and revokes them. A key's
   # roles are granted to its identity (`<name>@api-key`) through the runtime
   # plane's role door, `POST /runtime/roles/assignments`, not here.
-  /contract/api-keys:
+  /contract/identity/keys:
     get:
       operationId: listApiKeys
       summary: List the tenant's API keys
@@ -5165,7 +7347,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-  /contract/api-keys/{name}:
+  /contract/identity/keys/{name}:
     parameters:
       - $ref: "#/components/parameters/ApiKeyNamePath"
     delete:
@@ -5870,7 +8052,7 @@ paths:
         omits one is refused with 400 naming it — `null` is how a declaration is cleared.
 
         IT DOES NOT CLEAR BY OMISSION, which is what a replace usually means, because no read on
-        this surface returns `display_field`, `semantic_triggers`, `tool_hints` or `checks`: a
+        this surface returns `display_field` or `checks`: a
         caller cannot GET-edit-PUT, so an omitted key read as "clear it" would destroy an entity's
         write-time verdicts with nothing in any response to show it. See
         `ContractEntityReplaceBody`.
@@ -7571,8 +9753,8 @@ paths:
       summary: The tenants that granted this one a copy of their contract
       description: |
         The tenants whose own grant lets this tenant copy their contract, by name,
-        as platform-api reads the grants. Asked by whoever holds the `promote_contract` system
-        action; an opaque 404 for anyone else. A platform-api outage answers 503 and touches
+        as platform-api reads the grants. Asked by whoever holds `promote_contract` on
+        `system`; an opaque 404 for anyone else. A platform-api outage answers 503 and touches
         nothing of the publish path.
       tags:
         - contract-plane
@@ -7609,7 +9791,7 @@ paths:
         The caller then diffs and applies them through this tenant's own publish, carrying the
         attestation in the X-Promotion-Attestation header; the publication is decided by this
         tenant's roles and held for its approvers like any other. Asked by whoever holds the
-        `promote_contract` system action; an opaque 404 for anyone else, and for a source that granted this tenant nothing.
+        `promote_contract` on `system`; an opaque 404 for anyone else, and for a source that granted this tenant nothing.
       tags:
         - contract-plane
       requestBody:
@@ -7956,6 +10138,10 @@ paths:
                 $ref: "#/components/schemas/BatchResponse"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "422":
+          description: |
+            Every operation applied and nothing was published. `stored_records_do_not_fit`: live
+            records hold what the contract the batch leaves cannot, and nobody has to approve it.
   /contract/drafts/mine:
     get:
       operationId: draftShow
@@ -8000,7 +10186,8 @@ paths:
         It refuses what publishing the draft would refuse, the checks the database
         defers to the commit included: 409 `declaration_has_live_dependents`
         or `identity_link_field_broken`, 422 `approve_without_read` or
-        `constraint_violation`.
+        `constraint_violation`. Live records that do not fit the draft refuse it, 422
+        `stored_records_do_not_fit`, unless it waits for an approval, which it may do before they are moved.
       tags:
         - contract-plane
       responses:
@@ -8093,7 +10280,10 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
         "422":
-          description: draft_refused — an edit in the draft was refused on replay; nothing was published.
+          description: |
+            Nothing was published. `draft_refused`: an edit in the draft was refused on replay;
+            `stored_records_do_not_fit`: live records hold what the contract cannot, and nobody has to
+            approve it.
   /contract/publications:
     get:
       operationId: publicationsList
@@ -8137,6 +10327,35 @@ paths:
                           $ref: "#/components/schemas/Publication"
         "400":
           $ref: "#/components/responses/BadRequest"
+  /contract/publications/pending-count:
+    get:
+      operationId: countPendingPublications
+      summary: How many publications await the caller's approval
+      description: >-
+        One count, and none of the publications: the open proposals the caller may approve now,
+        judged by the rule an approval itself is judged by. A proposal the caller made and another
+        approver may approve is not counted, nor is one whose base is no longer in force.
+      tags:
+        - contract-plane
+      responses:
+        "200":
+          description: The count.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        additionalProperties: false
+                        required: [count]
+                        properties:
+                          count:
+                            type: integer
+                            minimum: 0
   /contract/publications/{id}:
     get:
       operationId: publicationGet
@@ -8166,8 +10385,9 @@ paths:
       description: |
         Sets an open proposal's `status`. `rejected`: any approver of a section the proposal waits
         for may reject it, and one rejection rejects it; 403 `not_an_approver` otherwise.
-        `withdrawn`: only its proposer may; 403 `not_the_proposer` otherwise. 409
-        `publication_closed` for a publication that is not open. Approving is
+        `withdrawn`: only its proposer may, while it waits for an approval or for its records; 403
+        `not_the_proposer` otherwise. 409 `publication_awaiting_records` for a rejection of one that
+        is already approved, and `publication_closed` for a publication that is not open. Approving is
         `POST /contract/publications/{id}/approvals`, because an approval may be one of several.
 
         Sent again under its `Idempotency-Key` once carried out, it decides nothing and answers `200`
@@ -8218,8 +10438,8 @@ paths:
         The proposal replayed over its base in a transaction that rolls back, and the version it
         would make live compared with that base over the canonical version model approval reads,
         so every section the proposal waits on is a section its diff can show. A change is shown
-        only when the caller may read its section. 409 `publication_closed` for a publication that
-        is not open; 409 `publication_stale` when its base is no longer in force, or replayed over
+        only when the caller may read its section. A publication `awaiting_records` is open too. 409
+        `publication_closed` for one that is not; 409 `publication_stale` when its base is no longer in force, or replayed over
         it, it is refused (a deferred check of the database's included, as its activation finds it)
         or no longer produces the proposed version.
       tags:
@@ -8273,6 +10493,81 @@ paths:
                         $ref: "#/components/schemas/PublicationPlan"
         "404":
           $ref: "#/components/responses/NotFound"
+  /contract/publications/{id}/cases:
+    get:
+      operationId: publicationCases
+      summary: What the marked cases of a publication come to under it
+      description: |
+        The refused writes the tenant had marked as cases when the publication was proposed (or, where
+        nothing it changes declares an approver, when it went live), each judged under the version it
+        proposes by the evaluator a dry run uses. `run` is the last run of them, `null` when nothing was
+        marked. An approval waits for `completed` and for nothing the results say: they inform.
+        A case's entity and rule are `null` to a caller who may not read `entities`.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/PublicationId"
+      responses:
+        "200":
+          description: The last run of the publication's cases.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PublicationCases"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /contract/publications/{id}/cases/runs:
+    post:
+      operationId: publicationCasesRun
+      summary: Start again the run of a proposal's cases that ended without an answer
+      description: |
+        Runs the same cases under the same version again, when the last run `failed` or was
+        `cancelled`: until one completes the proposal cannot be approved. Its proposer may, and an
+        approver of a section it waits for; 403 `not_an_approver` otherwise. 409
+        `publication_cases_not_repeatable` when nothing was marked, the run is under way or it
+        completed; 409 `publication_closed` for a publication that is not open, and
+        `publication_stale` when its base is no longer in force. The body is empty.
+
+        Sent again under its `Idempotency-Key` once carried out, it starts nothing and answers `202`
+        with `deduplicated: true` and the publication as it now stands.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/PublicationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: The run is waiting for a dry-run slot; read it at `GET /contract/publications/{id}/cases`.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: object
+                        required: [publication]
+                        properties:
+                          publication:
+                            $ref: "#/components/schemas/Publication"
+                      deduplicated:
+                        type: boolean
+                        enum:
+                          - true
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /contract/publications/{id}/approvals:
     post:
       operationId: publicationApprove
@@ -8284,9 +10579,15 @@ paths:
         they name otherwise is refused 403 `self_approval_refused`, and one they do not name is
         left to another approver (403 `self_approval_refused` when nothing else is left). 403
         `not_an_approver` when the caller may approve none of them. The last approval needed makes
-        the proposal live, as the version it proposed; 409 `publication_stale` when it can no
+        the proposal live, as the version it proposed. Where live records do not fit that version,
+        the approval stands and nothing goes live: the proposal is `awaiting_records`, its
+        `awaited_records` say how many remain, and once they are moved its go-live is asked for with
+        `POST /contract/publications/{id}/activations`. 409 `publication_awaiting_records` for a
+        publication already in that state. 409 `publication_stale` when it can no
         longer go live — its base is no longer in force, or replayed over it, it produces another
-        version or is refused — and the proposal is closed, its `reason` saying which.
+        version or is refused — and the proposal is closed, its `reason` saying which. 409
+        `publication_cases_pending` until the run of its marked cases completes
+        (`GET /contract/publications/{id}/cases`), whatever the cases then say.
 
         Sent again under its `Idempotency-Key` once carried out, it approves nothing and answers
         `200` with `deduplicated: true` and the proposal as it now stands, before its body is read:
@@ -8329,6 +10630,51 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /contract/publications/{id}/activations:
+    post:
+      operationId: publicationActivate
+      summary: Ask again for the go-live of an approved publication
+      description: |
+        Makes live a publication that is approved and `awaiting_records`, once the live records that
+        did not fit it were moved by ordinary writes. The publication is replayed over its base and
+        its records are counted again: while one does not fit it stays `awaiting_records`, answered
+        `200` with `live: false` and what remains in `awaited_records`. Its proposer may ask, and
+        anyone who approved a section of it; 403 `not_proposer_nor_approver` otherwise. 409
+        `publication_not_approved` while it still waits for an approval, 409 `publication_closed` for
+        a publication that is not open, and 409 `publication_stale` when it can no longer go live, as
+        an approval answers it. The body is empty.
+
+        Sent again under its `Idempotency-Key` once carried out, it asks for nothing and answers `200`
+        with `deduplicated: true` and the publication as it now stands; so a go-live asked for after
+        more records were moved needs a key of its own.
+      tags:
+        - contract-plane
+      parameters:
+        - $ref: "#/components/parameters/PublicationId"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Asked for; `live` says whether the publication went live.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/PublicationActivateResult"
+                      deduplicated:
+                        type: boolean
+                        enum:
+                          - true
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /contract/assistant/conversation/sessions:
     post:
       operationId: assistantCreateSession
@@ -8338,7 +10684,8 @@ paths:
         `contract` server-side (never client-supplied). The session and its
         turns are kept in the contract plane, and read back through
         `assistantListTurns`; the changeset is the assistant's own artefact. Body: optional
-        `llm_service` (active-service hint) and `locale`.
+        `llm_service` (the service the conversation starts on; one the catalog does not carry is
+        `UNKNOWN_LLM_SERVICE`, 404) and `locale`.
       tags:
         - contract-plane
       parameters:
@@ -8351,6 +10698,59 @@ paths:
           $ref: "#/components/responses/OkEnvelope"
         "201":
           $ref: "#/components/responses/OkEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    get:
+      operationId: assistantListSessions
+      summary: List the caller's own contract-assistant sessions
+      description: |
+        The sessions of the assistant that belong to the person the token names, newest activity
+        first, so a conversation can be taken up again from `session_key`. Whose sessions are listed is
+        decided by the server from the authenticated identity; no parameter names a person, and a session
+        another person owns is never listed. Each entry carries `title` (the start of the person's first
+        message on one line, `null` when it has none or its text was erased), `created_at`,
+        `last_activity`, `resumable` (whether the conversation can still be taken up, by the rule that
+        decides it when a turn is sent to it) and, when the session has one, its pending `changeset_id`.
+        Paged by `limit` and `offset`.
+      tags:
+        - contract-plane
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: The caller's sessions, most recently active first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    required: [data]
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: "#/components/schemas/AssistantSessionSummary"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -8434,8 +10834,9 @@ paths:
           - `LLM_SERVICE_UNAUTHORIZED` (403): the actor lacks `use` on the
             requested service.
           - `SESSION_PINNED_SERVICE_UNAUTHORIZED` (403): the session's pinned
-            service is no longer authorized for the actor, or has left the
-            catalog. The turn is refused rather than silently swapped.
+            service is no longer authorized for the actor. The turn is refused
+            rather than silently swapped. A pinned service that has left the
+            catalog pins nothing: the turn resolves one as an unpinned session does.
           - `NO_AUTHORIZED_LLM_SERVICE` (403): the actor holds `use` on nothing.
           - `UNKNOWN_LLM_SERVICE` (404): `llm_service` names a service the
             tenant's catalog does not carry.
@@ -8973,7 +11374,7 @@ components:
       schema:
         $ref: "#/components/schemas/ApiKeyName"
       description: The key's name, unique in the tenant for good.
-    ChannelCredentialJtiPath:
+    ChannelKeyJtiPath:
       name: jti
       in: path
       required: true
@@ -9070,12 +11471,66 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/ContractGrantFlowsBody"
-    ContractGrantSystem:
+    ContractGrantRuntimeRead:
       required: true
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ContractGrantSystemBody"
+            $ref: "#/components/schemas/ContractGrantRuntimeReadBody"
+    ContractGrantRuntimeUpdate:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContractGrantRuntimeUpdateBody"
+    ContractGrantRuntimeReadAnswer:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContractGrantRuntimeReadAnswerBody"
+    ContractGrantRuntimeReadUpdateProviders:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContractGrantRuntimeReadUpdateProvidersBody"
+    ContractGrantRuntimeReadUpdate:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContractGrantRuntimeReadUpdateBody"
+    ContractGrantRuntimeCreate:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContractGrantRuntimeCreateBody"
+    ContractGrantRuntimeVerify:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContractGrantRuntimeVerifyBody"
+    ContractGrantRuntimeRetry:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContractGrantRuntimeRetryBody"
+    ContractGrantRuntimeAssignOwner:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContractGrantRuntimeAssignOwnerBody"
+    ContractGrantRuntimeImportTenantDataPromoteContract:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ContractGrantRuntimeImportTenantDataPromoteContractBody"
     ContractGrantLlmServices:
       required: true
       content:
@@ -9203,6 +11658,51 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/SuccessEnvelope"
+    RuntimeGrantRead:
+      description: |
+        A role's grant on one runtime resource, `{on, actions, version}`. `version` is opaque and
+        compared for equality only: what `If-Match` states for this grant, in quotes.
+      headers:
+        ETag:
+          description: The grant's version as a strong entity tag, `"<version>"`. What `If-Match` states.
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/SuccessEnvelope"
+              - type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/ContractGrantOnRuntime"
+    RuntimeGrantRemoved:
+      description: |
+        The grant on a runtime resource was removed (`message`), or the named verbs were, and `data`
+        is what remains: `{on, actions, version}`, or `{on, actions: []}` with no version when
+        nothing is left.
+      headers:
+        ETag:
+          description: The version of what remains, as a strong entity tag. Absent when nothing remains.
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/SuccessEnvelope"
+              - type: object
+                required: [data]
+                properties:
+                  data:
+                    oneOf:
+                      - type: object
+                        additionalProperties: false
+                        required: [message]
+                        properties:
+                          message: { type: string }
+                      - $ref: "#/components/schemas/ContractGrantOnRuntime"
     GrantVersionRequired:
       description: "`grant_version_required`: the write stated no `If-Match`. Read the grant, and send its version."
       content:
@@ -9489,7 +11989,7 @@ components:
                       - $ref: "#/components/schemas/ContractGrantStatementFlows"
                       - $ref: "#/components/schemas/ContractGrantStatementLlmServices"
                       - $ref: "#/components/schemas/ContractGrantStatementMcp"
-                      - $ref: "#/components/schemas/ContractGrantStatementSystem"
+                      - $ref: "#/components/schemas/ContractGrantStatementRuntime"
                 version: { type: string }
     BatchOperation:
       type: object
@@ -9783,6 +12283,76 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PlanFinding"
+    PublicationCases:
+      type: object
+      required: [run]
+      properties:
+        run:
+          oneOf:
+            - $ref: "#/components/schemas/PublicationCaseRun"
+            - type: "null"
+    PublicationCaseRun:
+      type: object
+      required: [status, cases_total, cases_done, completed_at, failure, results]
+      properties:
+        status:
+          type: string
+          enum: [queued, running, completed, failed, cancelled]
+        cases_total:
+          type: integer
+        cases_done:
+          type: integer
+        completed_at:
+          type: [string, "null"]
+          format: date-time
+        failure:
+          description: Why the run ended without an answer; `null` unless it `failed`.
+          oneOf:
+            - type: object
+              required: [code, message]
+              properties:
+                code:
+                  type: string
+                message:
+                  type: string
+            - type: "null"
+        results:
+          type: [array, "null"]
+          description: One per marked case, once the run completed.
+          items:
+            $ref: "#/components/schemas/PublicationCaseResult"
+    PublicationCaseResult:
+      type: object
+      required: [verdict_id, trace_id, entity, verb, expected, result, under_proposal, rule, cause]
+      properties:
+        verdict_id:
+          type: string
+        trace_id:
+          type: [string, "null"]
+          description: The trace of the refused write; `null` once the case expired.
+        entity:
+          type: [string, "null"]
+        verb:
+          type: [string, "null"]
+        expected:
+          type: string
+          enum: [should_pass, rightly_refused]
+        result:
+          type: string
+          enum: [reached, not_reached, unjudged, expired]
+          description: |
+            Whether the write comes to what was expected of it. `unjudged`: `cause` says why it could
+            not be told. `expired`: its proposed values left with the tenant's audit period.
+        under_proposal:
+          type: [string, "null"]
+          enum: [allowed, asks_a_person, refused, null]
+          description: What the write comes to; `asks_a_person` is not refused.
+        rule:
+          type: [string, "null"]
+          description: What refuses it, or asks a person, under the proposal.
+        cause:
+          type: [string, "null"]
+          enum: [intent_classification_unreusable, external_tool_result_uncached, reference_to_removed_feature, action_values_not_recorded, referenced_row_unreadable, actor_roles_not_recorded, sealed_value_unreadable, computed_value_unreadable, window_rows_unreadable, expression_unevaluable, field_not_declared_then, rule_not_replayable, null]
     PlanChange:
       type: object
       required: [section, path, kind]
@@ -9798,8 +12368,8 @@ components:
       type: object
       required: [code, outcome, path, count, precision, sentence]
       description: |
-        What a probe read of the data a change reaches. `refuses`: the change would leave stored
-        data the new contract cannot hold, and is refused; `informs`: reported with its count.
+        What a probe read of the data a change reaches. `refuses`: live records hold what the new
+        contract cannot, so it does not go live while they do; `informs`: reported with its count.
       properties:
         code:
           type: string
@@ -9970,10 +12540,10 @@ components:
           type: string
         kind:
           type: string
-          enum: [section, system]
+          enum: [section, runtime]
         target:
-          type: [string, "null"]
-          description: Section name for kind=section; null for kind=system.
+          type: string
+          description: Section name for kind=section; the runtime resource's path for kind=runtime.
         action:
           type: string
         reason:
@@ -9982,9 +12552,10 @@ components:
     # ── /contract/publications* (ADR-0149 D9–D11) ─────────────────────────────────────────────
     PublicationStatus:
       type: string
-      enum: [proposed, approved, rejected, withdrawn, stale]
+      enum: [proposed, awaiting_records, approved, rejected, withdrawn, stale]
       description: |
-        `proposed` waits for approval; `approved` is live; `rejected` was refused by an approver,
+        `proposed` waits for approval; `awaiting_records` has every approval it needs and waits for
+        the live records that do not fit it to be moved; `approved` is live; `rejected` was refused by an approver,
         `withdrawn` by its proposer, and `stale` left behind by a publication that moved the version
         it was made over.
     SectionApprovalMode:
@@ -10024,7 +12595,7 @@ components:
       required: [id, status, proposed_hash, requirements, plan_digest]
       description: |
         A publication that waits for approval: nothing of it is live. It goes live, as
-        `proposed_hash`, when every section in `requirements` is approved.
+        `proposed_hash`, when every section in `requirements` is approved and every live record fits it.
       properties:
         id:
           type: string
@@ -10045,7 +12616,7 @@ components:
             plan too.
     Publication:
       type: object
-      required: [id, status, base_hash, proposed_hash, plan_digest, requirements, approvals, proposed_by, decided_by, decided_at, reason, created_at]
+      required: [id, status, base_hash, proposed_hash, plan_digest, awaited_records, requirements, approvals, proposed_by, decided_by, decided_at, reason, created_at]
       description: |
         A publication of the tenant's contract, proposed or live. Never the request it replays,
         which may name sections the reader cannot read.
@@ -10067,6 +12638,13 @@ components:
             The SHA-256 of the plan it was made with, computed once, when it was proposed or went
             live: what it changes, and what that does to the records, requests and runs that exist,
             as of an instant. An approval of it approves this plan too.
+        awaited_records:
+          description: |
+            What an `awaiting_records` publication waits for, as counted when its go-live was last
+            asked for; `null` in every other status.
+          oneOf:
+            - $ref: "#/components/schemas/AwaitedRecords"
+            - type: "null"
         requirements:
           $ref: "#/components/schemas/PublicationRequirements"
         approvals:
@@ -10083,6 +12661,20 @@ components:
         created_at:
           type: string
           format: date-time
+    AwaitedRecords:
+      type: object
+      required: [counted_at, findings]
+      properties:
+        counted_at:
+          type: string
+          format: date-time
+        findings:
+          type: array
+          description: |
+            The live records that do not fit the publication, by declaration, as counts; only the
+            findings of the sections the caller may read.
+          items:
+            $ref: "#/components/schemas/PlanFinding"
     PublicationApproveRequest:
       type: object
       additionalProperties: false
@@ -10128,7 +12720,9 @@ components:
           $ref: "#/components/schemas/Publication"
         live:
           type: boolean
-          description: Whether this approval was the last one needed, and the publication went live.
+          description: |
+            Whether this approval was the last one needed, and the publication went live. `false` too
+            when it was the last and live records do not fit: the publication is `awaiting_records`.
         spec_hash:
           type: string
           description: The version that went live. Present when `live`.
@@ -10139,6 +12733,18 @@ components:
             approvers, which still wait. Present when there are any.
           items:
             $ref: "#/components/schemas/ContractSectionName"
+    PublicationActivateResult:
+      type: object
+      required: [publication, live]
+      properties:
+        publication:
+          $ref: "#/components/schemas/Publication"
+        live:
+          type: boolean
+          description: Whether the publication went live; `false` while live records do not fit it.
+        spec_hash:
+          type: string
+          description: The version that went live. Present when `live`.
     # ── /contract/flows* ─────────────────────────────────────────────────────────────────────
     #
     # A STEP HAS TWO SHAPES, and that is the reason for the `Inline` pair below. Nested inside a
@@ -10714,6 +13320,152 @@ components:
           items:
             type: string
 
+    AssistantSessionSummary:
+      type: object
+      additionalProperties: false
+      required: [session_key, title, created_at, last_activity, resumable]
+      properties:
+        session_key: { type: string }
+        title: { type: [string, "null"] }
+        created_at: { type: string }
+        last_activity: { type: string }
+        resumable: { type: boolean }
+        changeset_id: { type: string }
+
+    ScheduleReaction:
+      type: object
+      additionalProperties: false
+      required: [rule, effects]
+      properties:
+        rule: { type: string, description: The rule that reacts to the schedule. }
+        entity: { type: string, description: "The entity whose records it fires for, one by one, on a `record.due` rule. Absent on a rule that fires once for the slot." }
+        effects:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [type, name]
+            properties:
+              type: { type: string, enum: [flow, webhook, message] }
+              name: { type: string, description: "The flow started, the webhook event emitted or the message template sent." }
+
+    DeclaredSchedule:
+      type: object
+      additionalProperties: false
+      required: [name, i18n, cron]
+      properties:
+        name: { type: string }
+        i18n: { $ref: "#/components/schemas/LocalizedContent" }
+        cron: { type: string }
+        timezone:
+          type: [string, "null"]
+          description: >-
+            The zone the cron is read in, the one the clock fires it in. Absent, with `timezone_source`, when it is the
+            contract's root `timezone` and the caller has no `read` of the `timezone` section.
+        timezone_source:
+          type: [string, "null"]
+          enum: [schedule, contract, null]
+          description: Whether the zone is the schedule's own or the contract's root `timezone`.
+        reactions:
+          type: array
+          description: The rules that react to it. Absent for a caller without `read` of the `events` section.
+          items:
+            $ref: "#/components/schemas/ScheduleReaction"
+
+    ContractSchedules:
+      type: object
+      additionalProperties: false
+      required: [schedules]
+      properties:
+        schedules:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeclaredSchedule"
+
+    ContractLocales:
+      type: object
+      additionalProperties: false
+      required: [canonical_locale, locales]
+      properties:
+        canonical_locale: { type: string }
+        locales:
+          type: array
+          items: { type: string }
+
+    ContractLabelCell:
+      type: object
+      additionalProperties: false
+      required: [label, description, control_message, aliases]
+      properties:
+        label: { type: [string, "null"] }
+        description: { type: [string, "null"] }
+        control_message: { type: [string, "null"] }
+        aliases:
+          type: [array, "null"]
+          items: { type: string }
+
+    ContractLabelTable:
+      type: object
+      additionalProperties: false
+      required: [canonical_locale, locales, elements]
+      properties:
+        canonical_locale: { type: string }
+        locales:
+          type: array
+          items: { type: string }
+        elements:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [element_type, element_name, sub_name, labels]
+            properties:
+              element_type: { type: string }
+              element_name: { type: string }
+              sub_name: { type: string, description: "Empty for the element itself." }
+              labels:
+                type: object
+                description: What each language says of the element, by language code; `null` where it says nothing yet.
+                additionalProperties:
+                  oneOf:
+                    - $ref: "#/components/schemas/ContractLabelCell"
+                    - type: "null"
+
+    ContractLocaleFile:
+      type: object
+      additionalProperties: false
+      required: [elements]
+      description: >-
+        The PUT body for `/contract/labels/{locale}` — every element the locale says something of,
+        with the members of its label row (as `ContractLabelWrite`), the table's own shape.
+      properties:
+        elements:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [element_type, element_name]
+            properties:
+              element_type: { type: string }
+              element_name: { type: string, minLength: 1 }
+              sub_name: { type: string }
+              label: { type: [string, "null"] }
+              description: { type: [string, "null"] }
+              control_message: { type: [string, "null"] }
+              aliases:
+                type: [array, "null"]
+                minItems: 1
+                items: { type: string, minLength: 1 }
+
+    ContractLocaleFileResult:
+      type: object
+      additionalProperties: false
+      required: [locale, written, deleted]
+      properties:
+        locale: { type: string }
+        written: { type: integer }
+        deleted: { type: integer }
+
     ContractLabelWrite:
       type: object
       additionalProperties: false
@@ -11077,7 +13829,7 @@ components:
           description: The approval request.
         url:
           type: string
-          description: The Dashboard page a person decides it on.
+          description: The page in the Desk a person decides it on, on the tenant's runtime host.
     ConversationConnectionRequired:
       type: object
       additionalProperties: false
@@ -11339,12 +14091,12 @@ components:
         - payments
         - treatment
         - channels
-        - channels/credentials
-        - api_keys
+        - channels/keys
         - mcp_servers
         - quotas
         - timezone
         - identity
+        - identity/keys
         - labels
         - authorization
     # ── Typed `data` payload schemas ─────────────────────────────────────────
@@ -11393,9 +14145,10 @@ components:
         updated_at: { type: string, format: date-time }
     # ── Authorization grant request bodies ────────────────────────────────────
     #
-    # FOUR FAMILIES: contract sections, `records/{entity_name}`, `flows/instances/{flow_name}` and
-    # `llm/services/{service_name}`. Grants on channels and on the system are not served by
-    # this API, and a path for either answers 400.
+    # SIX FAMILIES: contract sections, `records/{entity_name}`, `flows/instances/{flow_name}`,
+    # `llm/services/{service_name}`, `mcp/{namespace}/{tool}` and the runtime resources, each a
+    # verb on a resource path (`audit/traces`, `credentials/llm_service`, `system`). Grants on
+    # `channels/{channel_name}` are not served by this API, and a path for one answers 400.
     ContractGrantActionConfig:
       type: string
       description: |
@@ -11412,12 +14165,16 @@ components:
         (`transitions`) or of a check (`checks`) of that entity, and takes no `fields` or `when`. `availability` is the free
         times of an entity whose exclusion declares `within` (`GET /runtime/records/{entity_name}/availability`), without
         its bookings: it is not `list`, names no field and takes no qualifier, and a grant of it on an entity that declares
-        no `within` is refused at publish.
-      enum: [create, read, update, delete, list, assign_owner, sync, approve, availability]
+        no `within` is refused at publish. `erase` is the authority to erase a data subject: it is granted on the entity
+        the contract names as its data subject and on no other, takes no qualifier, and is refused to `owner` and `public`.
+      enum: [create, read, update, delete, list, assign_owner, sync, approve, availability, erase]
     ContractGrantActionFlows:
       type: string
-      description: What may be granted on a `flows/instances/{flow_name}` on-path.
-      enum: [trigger, resume, inspect]
+      description: |
+        What may be granted on a `flows/instances/{flow_name}` on-path. `trigger`, `resume` and `inspect` are a
+        caller's own runs of that flow. `read` is every run of it, whoever started it, and `answer` a callback of a
+        run the caller did not start; `answer` is refused to `owner` and `public`.
+      enum: [trigger, resume, inspect, read, answer]
     ContractGrantActionLlmServices:
       type: string
       description: What may be granted on an `llm/services/{service_name}` on-path.
@@ -11435,83 +14192,286 @@ components:
         A records grant's condition (`when`): the name of ONE boolean field of the record, stored or
         computed. The grant holds no logic of its own. A computed boolean may read `actor`, the acting person
         (`driver == actor`), and then has one value per reader. A grant is held only over the rows whose field is
-        `true`; `false`, `null` or a value that cannot be computed is no match. A config or flows grant takes no
-        condition at all, and the provider allow-lists belong to system grants, which carry their own
-        `ContractGrantConditionsSystem`.
-    ContractGrantActionSystem:
+        `true`; `false`, `null` or a value that cannot be computed is no match. A config, flows or runtime grant
+        takes no condition at all; the providers a credential may be written for are the `providers` selector of
+        an `update` on `credentials/llm_service` and `credentials/embedding_service` (`ContractGrantProviders`).
+    ContractGrantActionRuntime:
       type: string
-      description: What may be granted on the `system` on-path — the runtime system actions.
-      enum: [view_traces, view_flows, manage_credentials, manage_role_assignments, manage_webhooks, manage_plugins, manage_mcp_server, edit_persona, manage_ip_allowlist, manage_credit_topups, manage_sso, verify_channel_binding, assign_record_owner, import_tenant_data, read_checkpoints, read_coverage, issue_credential_codes, view_channel_directives, erase_subject, view_payment_issues, retry_payment_outcome, promote_contract, answer_flow_callbacks]
-    ContractGrantConditionsSystem:
+      description: |
+        Every verb a runtime resource may admit. A runtime grant is a verb on a resource path
+        (`read` on `audit/traces`, `retry` on `payments/transactions`), and each path admits only
+        its own verbs: the statement schema its item path names states which.
+      enum: [read, create, update, answer, retry, verify, assign_owner, import_tenant_data, promote_contract]
+    ContractGrantProviders:
+      description: |
+        The providers a credential may be written for, chosen by a named `kind`: `{ kind: all }` or
+        `{ kind: only, only: [<provider>, …] }` (at least one). Taken by `update` on
+        `credentials/llm_service`, `credentials/embedding_service` alone, where it is always written.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [kind]
+          properties:
+            kind: { type: string, enum: [all] }
+        - type: object
+          additionalProperties: false
+          required: [kind, only]
+          properties:
+            kind: { type: string, enum: [only] }
+            only:
+              type: array
+              minItems: 1
+              items: { type: string, minLength: 1 }
+    ContractGrantQualifiersRuntime:
       type: object
       additionalProperties: false
       description: |
-        A system grant's condition (`conditions`): the provider allow-lists, the two condition
-        keys scoped to system grants. A key outside the closed vocabulary is refused.
+        Every qualifier a runtime grant may carry. Which verb of which resource takes it is the schema
+        that verb names (`ContractGrantQualifiersRuntimeProviders`, `ContractGrantQualifiersRuntimeNone`):
+        this is the family's vocabulary, as a read answers it.
       properties:
-        llm_providers:
-          type: array
-          items: { type: string, minLength: 1 }
-        embedding_providers:
-          type: array
-          items: { type: string, minLength: 1 }
-    ContractGrantQualifiersSystem:
+        providers: { $ref: "#/components/schemas/ContractGrantProviders" }
+    ContractGrantQualifiersRuntimeNone:
       type: object
       additionalProperties: false
-      description: "How a system grant may be attenuated. Its condition block is `conditions`, a key of its own, because `when` (a records grant's) is the name of a boolean field."
+      maxProperties: 0
+      description: A verb of a runtime resource that takes no qualifier. A runtime grant holds no condition.
+    ContractGrantQualifiersRuntimeProviders:
+      type: object
+      additionalProperties: false
+      required: [providers]
+      description: "How an `update` of a provider-bound credential kind is attenuated. `providers` is always written."
       properties:
-        conditions: { $ref: "#/components/schemas/ContractGrantConditionsSystem" }
-    ContractGrantStatementSystem:
-      description: "One statement: a single-key `{action: qualifiers}` map, always a map — each qualifier the action takes is written, `{ kind: all }` for the whole set. A bare action is refused."
+        providers: { $ref: "#/components/schemas/ContractGrantProviders" }
+    ContractGrantStatementRuntime:
+      description: "One statement of a grant on a runtime resource, as a read answers it: a single-key `{verb: qualifiers}` map. Which verbs a path admits is the statement schema its item path names."
       type: object
       additionalProperties: false
       minProperties: 1
       maxProperties: 1
       properties:
-        view_traces: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        view_flows: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        manage_credentials: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        manage_role_assignments: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        manage_webhooks: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        manage_plugins: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        manage_mcp_server: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        edit_persona: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        manage_ip_allowlist: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        manage_credit_topups: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        manage_sso: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        verify_channel_binding: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        assign_record_owner: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        import_tenant_data: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        read_checkpoints: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        read_coverage: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        issue_credential_codes: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        view_channel_directives: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        erase_subject: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        view_payment_issues: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        retry_payment_outcome: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        promote_contract: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-        answer_flow_callbacks: { $ref: "#/components/schemas/ContractGrantQualifiersSystem" }
-    ContractGrantOnSystem:
+        read: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        create: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        update: { $ref: "#/components/schemas/ContractGrantQualifiersRuntime" }
+        answer: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        retry: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        verify: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        assign_owner: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        import_tenant_data: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        promote_contract: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantOnRuntime:
       type: object
       additionalProperties: false
       required: [on, actions]
-      description: A role's grant on `system`, as the door answers it.
+      description: A role's grant on one runtime resource, as the door answers it.
       properties:
-        on: { type: string, enum: [system] }
+        on: { $ref: "#/components/schemas/ContractRuntimeResourcePath" }
         actions:
           type: array
-          items: { $ref: "#/components/schemas/ContractGrantStatementSystem" }
-    ContractGrantSystemBody:
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntime" }
+        version:
+          type: string
+          description: Opaque, compared for equality only. Absent when no action is left.
+    ContractRuntimeResourcePath:
+      type: string
+      description: |
+        The on-path of a runtime resource, in the authored vocabulary (`credentials/llm_service`; its
+        URL spells it `credentials/llm-service`).
+      enum: [audit/traces, audit/refusals, audit/checkpoints, audit/coverage, flows/instances, schedules/firings, roles/assignments, credentials/llm_service, credentials/embedding_service, credentials/mcp_server, credentials/payment_service, credentials/identity_upstream, credentials/channel, identity/codes, events/subscriptions, channels/bindings, channels/directives, payments/issues, payments/transactions, records, system]
+    ContractGrantStatementRuntimeRead:
+      description: "One statement on `audit/traces`, `audit/checkpoints`, `audit/coverage`, `schedules/firings`, `channels/directives`, `payments/issues`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        read: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantRuntimeReadBody:
       type: object
       additionalProperties: false
       required: [actions]
-      description: "`PUT`/`PATCH` on the `system` grant."
+      description: "`PUT`/`PATCH` on the grant on `audit/traces`, `audit/checkpoints`, `audit/coverage`, `schedules/firings`, `channels/directives`, `payments/issues`."
       properties:
         actions:
           type: array
           minItems: 1
           uniqueItems: true
-          items: { $ref: "#/components/schemas/ContractGrantStatementSystem" }
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeRead" }
+    ContractGrantStatementRuntimeUpdate:
+      description: "One statement on `audit/refusals`, `roles/assignments`, `events/subscriptions`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        update: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantRuntimeUpdateBody:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      description: "`PUT`/`PATCH` on the grant on `audit/refusals`, `roles/assignments`, `events/subscriptions`."
+      properties:
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeUpdate" }
+    ContractGrantStatementRuntimeReadAnswer:
+      description: "One statement on `flows/instances`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        read: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        answer: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantRuntimeReadAnswerBody:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      description: "`PUT`/`PATCH` on the grant on `flows/instances`."
+      properties:
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeReadAnswer" }
+    ContractGrantStatementRuntimeReadUpdateProviders:
+      description: "One statement on `credentials/llm_service`, `credentials/embedding_service`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        read: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        update: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeProviders" }
+    ContractGrantRuntimeReadUpdateProvidersBody:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      description: "`PUT`/`PATCH` on the grant on `credentials/llm_service`, `credentials/embedding_service`."
+      properties:
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeReadUpdateProviders" }
+    ContractGrantStatementRuntimeReadUpdate:
+      description: "One statement on `credentials/mcp_server`, `credentials/payment_service`, `credentials/identity_upstream`, `credentials/channel`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        read: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        update: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantRuntimeReadUpdateBody:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      description: "`PUT`/`PATCH` on the grant on `credentials/mcp_server`, `credentials/payment_service`, `credentials/identity_upstream`, `credentials/channel`."
+      properties:
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeReadUpdate" }
+    ContractGrantStatementRuntimeCreate:
+      description: "One statement on `identity/codes`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        create: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantRuntimeCreateBody:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      description: "`PUT`/`PATCH` on the grant on `identity/codes`."
+      properties:
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeCreate" }
+    ContractGrantStatementRuntimeVerify:
+      description: "One statement on `channels/bindings`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        verify: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantRuntimeVerifyBody:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      description: "`PUT`/`PATCH` on the grant on `channels/bindings`."
+      properties:
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeVerify" }
+    ContractGrantStatementRuntimeRetry:
+      description: "One statement on `payments/transactions`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        retry: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantRuntimeRetryBody:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      description: "`PUT`/`PATCH` on the grant on `payments/transactions`."
+      properties:
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeRetry" }
+    ContractGrantStatementRuntimeAssignOwner:
+      description: "One statement on `records`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        assign_owner: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantRuntimeAssignOwnerBody:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      description: "`PUT`/`PATCH` on the grant on `records`."
+      properties:
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeAssignOwner" }
+    ContractGrantStatementRuntimeImportTenantDataPromoteContract:
+      description: "One statement on `system`: a single-key `{verb: qualifiers}` map, always a map. A bare verb is refused."
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        import_tenant_data: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+        promote_contract: { $ref: "#/components/schemas/ContractGrantQualifiersRuntimeNone" }
+    ContractGrantRuntimeImportTenantDataPromoteContractBody:
+      type: object
+      additionalProperties: false
+      required: [actions]
+      description: "`PUT`/`PATCH` on the grant on `system`."
+      properties:
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeImportTenantDataPromoteContract" }
     ContractGrantQualifiersConfig:
       type: object
       additionalProperties: false
@@ -11696,6 +14656,11 @@ components:
       additionalProperties: false
       maxProperties: 0
       description: An `availability` grant is never attenuated. It answers intervals and no row's field, so there is no field to scope and no row to condition.
+    ContractGrantQualifiersRecordsErase:
+      type: object
+      additionalProperties: false
+      maxProperties: 0
+      description: An `erase` grant is never attenuated. An erasure reaches every record bound to the subject, so no field scopes it and no condition of one row holds it.
     ContractGrantQualifiersFlows:
       type: object
       additionalProperties: false
@@ -11753,6 +14718,7 @@ components:
         sync: { $ref: "#/components/schemas/ContractGrantQualifiersRecordsSync" }
         approve: { $ref: "#/components/schemas/ContractGrantQualifiersRecordsApprove" }
         availability: { $ref: "#/components/schemas/ContractGrantQualifiersRecordsAvailability" }
+        erase: { $ref: "#/components/schemas/ContractGrantQualifiersRecordsErase" }
     ContractGrantStatementFlows:
       description: "One statement: a single-key `{action: qualifiers}` map, always a map — each qualifier the action takes is written, `{ kind: all }` for the whole set. A bare action is refused."
       type: object
@@ -11763,6 +14729,8 @@ components:
         trigger: { $ref: "#/components/schemas/ContractGrantQualifiersFlows" }
         resume: { $ref: "#/components/schemas/ContractGrantQualifiersFlows" }
         inspect: { $ref: "#/components/schemas/ContractGrantQualifiersFlows" }
+        read: { $ref: "#/components/schemas/ContractGrantQualifiersFlows" }
+        answer: { $ref: "#/components/schemas/ContractGrantQualifiersFlows" }
     ContractGrantStatementLlmServices:
       description: "One statement: a single-key `{action: qualifiers}` map, always a map — each qualifier the action takes is written, `{ kind: all }` for the whole set. A bare action is refused."
       type: object
@@ -11901,22 +14869,131 @@ components:
           minItems: 1
           uniqueItems: true
           items: { $ref: "#/components/schemas/ContractGrantStatementMcp" }
-    ContractGrantCreateSystem:
+    ContractGrantCreateRuntimeRead:
       type: object
       additionalProperties: false
       required: [on, actions]
-      description: Create a grant on `system`.
+      description: "Create a grant on `audit/traces`, `audit/checkpoints`, `audit/coverage`, `schedules/firings`, `channels/directives`, `payments/issues`."
+      properties:
+        on: { type: string, enum: [audit/traces, audit/checkpoints, audit/coverage, schedules/firings, channels/directives, payments/issues] }
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeRead" }
+    ContractGrantCreateRuntimeUpdate:
+      type: object
+      additionalProperties: false
+      required: [on, actions]
+      description: "Create a grant on `audit/refusals`, `roles/assignments`, `events/subscriptions`."
+      properties:
+        on: { type: string, enum: [audit/refusals, roles/assignments, events/subscriptions] }
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeUpdate" }
+    ContractGrantCreateRuntimeReadAnswer:
+      type: object
+      additionalProperties: false
+      required: [on, actions]
+      description: "Create a grant on `flows/instances`."
+      properties:
+        on: { type: string, enum: [flows/instances] }
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeReadAnswer" }
+    ContractGrantCreateRuntimeReadUpdateProviders:
+      type: object
+      additionalProperties: false
+      required: [on, actions]
+      description: "Create a grant on `credentials/llm_service`, `credentials/embedding_service`."
+      properties:
+        on: { type: string, enum: [credentials/llm_service, credentials/embedding_service] }
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeReadUpdateProviders" }
+    ContractGrantCreateRuntimeReadUpdate:
+      type: object
+      additionalProperties: false
+      required: [on, actions]
+      description: "Create a grant on `credentials/mcp_server`, `credentials/payment_service`, `credentials/identity_upstream`, `credentials/channel`."
+      properties:
+        on: { type: string, enum: [credentials/mcp_server, credentials/payment_service, credentials/identity_upstream, credentials/channel] }
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeReadUpdate" }
+    ContractGrantCreateRuntimeCreate:
+      type: object
+      additionalProperties: false
+      required: [on, actions]
+      description: "Create a grant on `identity/codes`."
+      properties:
+        on: { type: string, enum: [identity/codes] }
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeCreate" }
+    ContractGrantCreateRuntimeVerify:
+      type: object
+      additionalProperties: false
+      required: [on, actions]
+      description: "Create a grant on `channels/bindings`."
+      properties:
+        on: { type: string, enum: [channels/bindings] }
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeVerify" }
+    ContractGrantCreateRuntimeRetry:
+      type: object
+      additionalProperties: false
+      required: [on, actions]
+      description: "Create a grant on `payments/transactions`."
+      properties:
+        on: { type: string, enum: [payments/transactions] }
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeRetry" }
+    ContractGrantCreateRuntimeAssignOwner:
+      type: object
+      additionalProperties: false
+      required: [on, actions]
+      description: "Create a grant on `records`."
+      properties:
+        on: { type: string, enum: [records] }
+        actions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeAssignOwner" }
+    ContractGrantCreateRuntimeImportTenantDataPromoteContract:
+      type: object
+      additionalProperties: false
+      required: [on, actions]
+      description: "Create a grant on `system`."
       properties:
         on: { type: string, enum: [system] }
         actions:
           type: array
           minItems: 1
           uniqueItems: true
-          items: { $ref: "#/components/schemas/ContractGrantStatementSystem" }
+          items: { $ref: "#/components/schemas/ContractGrantStatementRuntimeImportTenantDataPromoteContract" }
     ContractGrantCreateBody:
       description: |
         `POST /contract/authorization/{role}` — the one verb that reads its on-path out of the
-        body. A `oneOf` per family because which actions are legal is a function of `on`.
+        body. A `oneOf` per family because which actions are legal is a function of `on`; the
+        runtime resources take one branch per set of verbs, since each resource admits its own.
 
         `on` speaks the AUTHORED vocabulary, one spelling: `llm_services`, not
         `llm-services`. The contract spells names in snake_case and URLs in kebab-case, and
@@ -11928,7 +15005,16 @@ components:
         - $ref: "#/components/schemas/ContractGrantCreateFlows"
         - $ref: "#/components/schemas/ContractGrantCreateLlmServices"
         - $ref: "#/components/schemas/ContractGrantCreateMcp"
-        - $ref: "#/components/schemas/ContractGrantCreateSystem"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeRead"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeUpdate"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeReadAnswer"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeReadUpdateProviders"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeReadUpdate"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeCreate"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeVerify"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeRetry"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeAssignOwner"
+        - $ref: "#/components/schemas/ContractGrantCreateRuntimeImportTenantDataPromoteContract"
     # ── Actions / flows write bodies ────────────────────────────────
     #
     # Each schema below is the contract's own declaration of an action or a flow.
@@ -12224,10 +15310,10 @@ components:
     ContractApprovalTimeout:
       type: integer
       minimum: 1
-      maximum: 2147483647
+      maximum: 2592000
       description: >-
-        With `approved_by: others` only: how long the request may stay pending, in seconds. Past it the request is `expired` and
-        nobody can decide it, and a run waiting on it is abandoned. Absent: no deadline.
+        With `approved_by: others` only: how long the request may stay pending, in seconds, at most thirty days. Past it the request
+        is `expired` and nobody can decide it, and a run waiting on it is abandoned. Absent: 604800 (seven days).
     ContractApprovalReminder:
       type: integer
       minimum: 300
@@ -12301,7 +15387,7 @@ components:
         tenant_name: { type: string }
         entity_name: { type: string }
         role: { type: string }
-        action: { type: string, enum: [create, read, update, delete, list, assign_owner, sync, approve, availability] }
+        action: { type: string, enum: [create, read, update, delete, list, assign_owner, sync, approve, availability, erase] }
         fields: { type: array, items: { type: string } }
         conditions: { type: object, additionalProperties: true }
         transitions: { type: array, minItems: 1, items: { type: string }, description: "An `update` or `approve` grant's transitions, `<field>.<from>-><to>`; absent, every transition." }
@@ -12317,10 +15403,15 @@ components:
       type: object
       required: [kind, target, action]
       properties:
-        kind: { type: string, enum: [section, system] }
-        target: { type: [string, "null"] }
+        kind: { type: string, enum: [section, runtime] }
+        target:
+          type: string
+          description: Section name for kind=section; the runtime resource's path for kind=runtime.
         action: { type: string }
-        conditions: {}
+        providers:
+          type: [array, "null"]
+          items: { type: string }
+          description: The providers a runtime grant of the envelope carries. Absent or `null` is every provider.
     OwnerCeiling:
       type: object
       required: [ownerRoleNames, grants]
@@ -13546,7 +16637,7 @@ components:
         on: { type: string, enum: [record.created] }
         entity: { type: string, minLength: 1, maxLength: 32 }
         actor_is: { type: string, enum: [owner, any, other] }
-        condition: { type: string, minLength: 1 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     RecordUpdatedRuleRecord:
       type: object
@@ -13561,7 +16652,7 @@ components:
           type: array
           items: { type: string, minLength: 1 }
         actor_is: { type: string, enum: [owner, any, other] }
-        condition: { type: string, minLength: 1 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     RecordDeletedRuleRecord:
       type: object
@@ -13573,15 +16664,18 @@ components:
         on: { type: string, enum: [record.deleted] }
         entity: { type: string, minLength: 1, maxLength: 32 }
         actor_is: { type: string, enum: [owner, any, other] }
-        condition: { type: string, minLength: 1 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     RecordDueRuleRecord:
       type: object
       additionalProperties: false
-      required: [tenant_name, name, on, entity, field, offset, do]
+      required: [tenant_name, name, on, entity, do]
       description: >-
-        Fires once per record at `field + offset`: `field` is a stored `datetime` or `date` of the
-        entity, `offset` a signed fixed-length ISO-8601 span (`-PT24H`, `+P1D`).
+        Fires for a record of `entity` when it is due, by EXACTLY ONE of two clocks. `field` and
+        `offset`: once per record at `field + offset`, where `field` is a stored `datetime` or `date` of
+        the entity and `offset` a signed fixed-length ISO-8601 span (`-PT24H`, `+P1D`). `schedule`: at
+        every slot of that declared schedule, once for each live record its `when` is true on,
+        judged for the slot's date (`as_of`); the effects' payloads read the slot as `event.<key>`.
       properties:
         tenant_name: { type: string }
         name: { $ref: "#/components/schemas/EventRuleName" }
@@ -13589,7 +16683,8 @@ components:
         entity: { type: string, minLength: 1, maxLength: 32 }
         field: { type: string, minLength: 1, maxLength: 32 }
         offset: { type: string, minLength: 1, maxLength: 16, pattern: "^[+-]?P(?:\\d+W)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$", not: { pattern: "^[+-]?PT?$|T$" } }
-        condition: { type: string, minLength: 1 }
+        schedule: { type: string, minLength: 1, maxLength: 64 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     StateTransitionedRuleRecord:
       type: object
@@ -13606,7 +16701,7 @@ components:
         field: { type: string, minLength: 1, maxLength: 32 }
         from: { type: string, minLength: 1, maxLength: 64 }
         to: { type: string, minLength: 1, maxLength: 64 }
-        condition: { type: string, minLength: 1 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     ApprovalRequestedRuleRecord:
       type: object
@@ -13709,6 +16804,16 @@ components:
           approval.requested: "#/components/schemas/ApprovalRequestedRuleRecord"
           approval.expired: "#/components/schemas/ApprovalExpiredRuleRecord"
           system.event: "#/components/schemas/SystemEventRuleRecord"
+    EventRuleWhen:
+      type: string
+      minLength: 1
+      maxLength: 32
+      pattern: "^[a-z][a-z0-9_]*$"
+      description: >-
+        Which records the rule takes: the name of ONE boolean field of `entity`, stored or computed,
+        never an expression. The rule takes a record when the field is `true`; one that is anything
+        else, or that does not compute, is not taken. The field reads no `actor`, and `as_of` in it is
+        the day the occurrence happened, or the slot's date under a `schedule`.
     EventRuleName:
       type: string
       pattern: "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$"
@@ -13744,7 +16849,7 @@ components:
         on: { type: string, enum: [record.created] }
         entity: { type: string, minLength: 1, maxLength: 32 }
         actor_is: { type: string, enum: [owner, any, other] }
-        condition: { type: string, minLength: 1 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     RecordUpdatedRuleWrite:
       type: object
@@ -13759,7 +16864,7 @@ components:
           type: array
           items: { type: string, minLength: 1 }
         actor_is: { type: string, enum: [owner, any, other] }
-        condition: { type: string, minLength: 1 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     RecordDeletedRuleWrite:
       type: object
@@ -13771,15 +16876,28 @@ components:
         on: { type: string, enum: [record.deleted] }
         entity: { type: string, minLength: 1, maxLength: 32 }
         actor_is: { type: string, enum: [owner, any, other] }
-        condition: { type: string, minLength: 1 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     RecordDueRuleWrite:
       type: object
       additionalProperties: false
-      required: [name, on, entity, field, offset, do]
+      required: [name, on, entity, do]
       description: >-
-        Fires once per record at `field + offset`: `field` is a stored `datetime` or `date` of the
-        entity, `offset` a signed fixed-length ISO-8601 span (`-PT24H`, `+P1D`).
+        Fires for a record of `entity` when it is due, by EXACTLY ONE of two clocks. `field` and
+        `offset`: once per record at `field + offset`, where `field` is a stored `datetime` or `date` of
+        the entity and `offset` a signed fixed-length ISO-8601 span (`-PT24H`, `+P1D`). `schedule`: at
+        every slot of that declared schedule, once for each live record its `when` is true on,
+        judged for the slot's date (`as_of`); the effects' payloads read the slot as `event.<key>`.
+      # EXACTLY ONE clock. A SIBLING `allOf`, for the reason `EventRulePatch` gives.
+      allOf:
+        - oneOf:
+            - required: [field, offset]
+              not: { required: [schedule] }
+            - required: [schedule]
+              not:
+                anyOf:
+                  - required: [field]
+                  - required: [offset]
       properties:
         tenant_name: { type: string, description: IDENTITY ECHO — refused when it disagrees. }
         name: { $ref: "#/components/schemas/EventRuleName" }
@@ -13787,7 +16905,8 @@ components:
         entity: { type: string, minLength: 1, maxLength: 32 }
         field: { type: string, minLength: 1, maxLength: 32 }
         offset: { type: string, minLength: 1, maxLength: 16, pattern: "^[+-]?P(?:\\d+W)?(?:\\d+D)?(?:T(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$", not: { pattern: "^[+-]?PT?$|T$" } }
-        condition: { type: string, minLength: 1 }
+        schedule: { type: string, minLength: 1, maxLength: 64 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     StateTransitionedRuleWrite:
       type: object
@@ -13801,7 +16920,7 @@ components:
         field: { type: string, minLength: 1, maxLength: 32 }
         from: { type: string, minLength: 1, maxLength: 64 }
         to: { type: string, minLength: 1, maxLength: 64 }
-        condition: { type: string, minLength: 1 }
+        when: { $ref: "#/components/schemas/EventRuleWhen" }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     ApprovalRequestedRuleWrite:
       type: object
@@ -13917,6 +17036,7 @@ components:
             - required: [verb]
             - required: [fields]
             - required: [actor_is]
+            - required: [when]
             - required: [condition]
             - required: [do]
       description: >-
@@ -13982,6 +17102,7 @@ components:
           type: [array, "null"]
           items: { type: string, minLength: 1 }
         actor_is: { type: [string, "null"], enum: [owner, any, other, null] }
+        when: { type: [string, "null"], minLength: 1, maxLength: 32, pattern: "^[a-z][a-z0-9_]*$" }
         condition: { type: [string, "null"] }
         do: { $ref: "#/components/schemas/EventRuleEffects" }
     # ── Channel registry + declaration DTOs ────────────────────
@@ -14103,7 +17224,7 @@ components:
           type: string
           format: date-time
           description: In the future, with an offset. Absent, the key does not expire.
-    ChannelCredentialIssueRequest:
+    ChannelKeyIssueRequest:
       type: object
       additionalProperties: false
       description: |
@@ -14536,7 +17657,7 @@ components:
       pattern: ^[a-z][a-z0-9-]*$
       maxLength: 64
       not:
-        enum: [system, conversation, event, credentials]
+        enum: [system, conversation, event, credentials, keys, directives, bindings]
       description: >-
         A channel's identifier — KEBAB-case, a different rule from `ContractSlug` and not a
         variant of it. `maxLength` is the stored width, not a policy.
@@ -14549,8 +17670,10 @@ components:
 
         THE RESERVED NAMES ARE PUBLISHED AND EVERY SITE REFUSES THEM, as a contract publish
         refuses the same channel in YAML. `system`, `conversation` and `event`
-        are mechanism/origin words; `credentials` is also a route segment, since
-        `GET /contract/channels/credentials` is the credential list.
+        are mechanism/origin words; `keys` is the section `channels/keys` and a route segment,
+        since `GET /contract/channels/keys` is the list of a channel's ingress keys; `directives`
+        and `bindings` are the runtime resources `channels/directives` and `channels/bindings`;
+        `credentials` is the path that section had, which no channel may take.
 
         `namespaces` AND `transports` ARE ORDINARY CHANNEL NAMES.
 
@@ -14802,18 +17925,6 @@ components:
             `null` clears it, as an ARM of the `oneOf` rather than a sibling `type` array — the
             spelling `binding` explains, because the sibling one beside a composition generates a
             type no value inhabits.
-        semantic_triggers:
-          type: [array, "null"]
-          items: { type: string }
-        tool_hints:
-          type: [object, "null"]
-          description: >-
-            Closed — an unknown key is refused with 400.
-          additionalProperties: false
-          properties:
-            when_to_use: { type: string }
-            when_not_to_use: { type: string }
-            prerequisites: { type: string }
         checks:
           type: [array, "null"]
           items: { $ref: "#/components/schemas/ContractEntityCheck" }
@@ -14866,15 +17977,15 @@ components:
         mutable field is REQUIRED — a body that omits one is refused with 400 naming it.
 
         WHY A REPLACE DEMANDS THE KEYS RATHER THAN CLEARING WHAT IT OMITS. No read on this surface
-        round-trips: `ContractEntityDetail` returns none of `display_field`, `semantic_triggers`,
-        `tool_hints` or `checks`. A caller therefore cannot GET-edit-PUT, and clear-by-omission
+        round-trips: `ContractEntityDetail` returns neither `display_field` nor
+        `checks`. A caller therefore cannot GET-edit-PUT, and clear-by-omission
         would destroy an entity's write-time `checks` with nothing in any response to show it and
         no way to restore them short of republishing the contract. `null` still clears,
         explicitly.
 
         `name` is the PATH identity; a body may repeat it and is refused when it disagrees.
       additionalProperties: false
-      required: [display_field, semantic_triggers, tool_hints, checks, default_sort, data_subject, subject_field, records]
+      required: [display_field, checks, default_sort, data_subject, subject_field, records]
       properties:
         name:
           type: string
@@ -14889,18 +18000,6 @@ components:
             `null` clears it, as an ARM of the `oneOf` rather than a sibling `type` array — the
             spelling `binding` explains, because the sibling one beside a composition generates a
             type no value inhabits.
-        semantic_triggers:
-          type: [array, "null"]
-          items: { type: string }
-        tool_hints:
-          type: [object, "null"]
-          description: >-
-            Closed — an unknown key is refused with 400.
-          additionalProperties: false
-          properties:
-            when_to_use: { type: string }
-            when_not_to_use: { type: string }
-            prerequisites: { type: string }
         checks:
           type: [array, "null"]
           items: { $ref: "#/components/schemas/ContractEntityCheck" }
@@ -14965,8 +18064,6 @@ components:
       allOf:
         - anyOf:
             - required: [display_field]
-            - required: [semantic_triggers]
-            - required: [tool_hints]
             - required: [checks]
             - required: [default_sort]
             - required: [data_subject]
@@ -14986,18 +18083,6 @@ components:
             `null` clears it, as an ARM of the `oneOf` rather than a sibling `type` array — the
             spelling `binding` explains, because the sibling one beside a composition generates a
             type no value inhabits.
-        semantic_triggers:
-          type: [array, "null"]
-          items: { type: string }
-        tool_hints:
-          type: [object, "null"]
-          description: >-
-            Closed — an unknown key is refused with 400.
-          additionalProperties: false
-          properties:
-            when_to_use: { type: string }
-            when_not_to_use: { type: string }
-            prerequisites: { type: string }
         checks:
           type: [array, "null"]
           items: { $ref: "#/components/schemas/ContractEntityCheck" }
