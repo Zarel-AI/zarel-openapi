@@ -203,7 +203,7 @@ components:
         ADR-0151 D5 (auth-identity §3 *The first key*): the app's first keys, asked for by name and plane,
         at most the platform's default key cap (`DEFAULT_API_KEYS_PER_TENANT`), no two of one name. The
         engine mints them and answers them once. The owner
-        seed writes every key's `contract."api_keys"` row and gives the contract key named `owner`,
+        seed writes every key's `contract."identity/keys"` row and gives the contract key named `owner`,
         and no other, every role of the owner envelope, in one transaction: the envelope's roles are
         owner-marked, and no key but the owner key ever holds one. Every other key holds only
         what the tenant grants it afterwards. Optional, from any caller; ignored without
@@ -215,7 +215,7 @@ components:
       required: [webhooks_enabled]
       description: |
         What a client bounds of the owner envelope (engine-public-surface, decision 2). The ENGINE owns the
-        owner-bootstrap template: every contract section, `view_traces` and `manage_credentials`. It composes
+        owner-bootstrap template: every contract section and the owner's grants on the runtime resources. It composes
         the tenant's owner contract from that template and these bounds, parses it, authorizes every declared
         section through the `PlatformBinaryContractAuthorizationValidator` (which permits only `roles` +
         `authorization`) and seeds it in the same call; an envelope that would grant nothing is refused 422
@@ -225,14 +225,14 @@ components:
         llm_providers:
           type: array
           items: { type: string, minLength: 1 }
-          description: The LLM providers the owner's `manage_credentials` may name. Absent, the grant is unconditioned.
+          description: The LLM providers the owner's `update` on `credentials/llm_service` may name. Absent, it names every provider; empty, the owner holds no such `update`.
         embedding_providers:
           type: array
           items: { type: string, minLength: 1 }
-          description: The embedding providers it may name. Absent, the grant is unconditioned.
+          description: The embedding providers the owner's `update` on `credentials/embedding_service` may name. Absent, it names every provider; empty, the owner holds no such `update`.
         webhooks_enabled:
           type: boolean
-          description: Whether the owner holds `manage_webhooks`, granted beside `manage_credentials`.
+          description: Whether the owner holds `update` on `events/subscriptions`.
 
     FirstApiKey:
       type: object
@@ -254,7 +254,7 @@ components:
       minLength: 1
       maxLength: 40
       pattern: '^[a-z][a-z0-9_-]*$'
-      description: A key's name, so its identity is `<name>@api-key` (`API_KEY_NAME_PATTERN`, `chk_api_keys_name`).
+      description: A key's name, so its identity is `<name>@api-key` (`API_KEY_NAME_PATTERN`, `chk_identity_keys_name`).
 
     IssuedFirstApiKey:
       type: object
@@ -552,9 +552,15 @@ components:
             by the drain as a permanent failure when malformed.
             `soft_delete`: MUST be empty (identity only) — a non-empty
             soft_delete payload is rejected 422.
-            `converge`: `{generation, resource_limits, owner_bounds, owner_user_name?}`,
-            validated here (malformed → 422). The drain records it `superseded` only when a converge already
-            applied a strictly newer `generation` to the tenant; an equal one is applied again, idempotently.
+            `converge`: `{generation, resource_limits, owner_bounds, owner_user_name?, lent_llm_services}`,
+            validated here (malformed → 422). `lent_llm_services` is every `LentLlmService` the tenant is lent: one it does
+            not name is withdrawn, so a tenant lent nothing is sent `[]`. The limits, the bound and the loans are applied in one
+            transaction, the loans judged against the bound of the same payload; refused for any reason, the tenant
+            keeps all three as they were. With no `owner_user_name` the bound is written for the tenant's owner in force, and a
+            tenant with none is refused. A loan whose name the tenant declares itself, or whose lender holds no credential
+            for it yet, is left out with the limits stated for it: the rest applies, and the `converged` evidence says
+            what was left out. A refused converge's evidence reads `converge_failed` with why. The drain
+            records it `superseded` only when a converge already applied a strictly newer `generation` to the tenant; an equal one is applied again, idempotently.
 
     LifecycleIntakeResponse:
       type: object
@@ -576,9 +582,8 @@ components:
       additionalProperties: false
       description: |
         Exactly one of `contract` and `source` is sent; `data` with either. What
-        the tenant's parent lends it (an LLM service, its grants and its
-        credential) is no part of a birth: the parent lends it through its own
-        door, `PUT /platform/tenants/{tenant_name}/lent/llm-services/{name}`.
+        the tenant's parent lends it is no part of a birth: a lifecycle `converge`
+        states it, with the bound and the limits that govern it.
       properties:
         source:
           type: object
@@ -608,7 +613,10 @@ components:
                 (`PUT .../copy-grants/{grantee}/data`); refused 404 without it, the answer for a source that
                 does not exist, and 422 (`source-data-too-large`) when its snapshot is larger than an import
                 accepts. A posted `data` may then carry `users` alone, appended to the source's: who holds
-                which role in the new tenant.
+                which role in the new tenant. What the source's owner owned belongs to the new tenant's owner,
+                and so does a row the document names no owner of; the rows of every other person are copied
+                as they are. A source or a new tenant that does not hold exactly one person as owner is
+                refused 422 (`owner-not-one-person`), and nothing is published.
         contract:
           type: object
           additionalProperties: false
@@ -634,19 +642,21 @@ components:
             nothing, so a call that comes again converges). OPEN: its keys
             are the tenant's own records, judged by its contract. Absent,
             nothing is imported.
-    LendLlmServiceRequest:
+    LentLlmService:
       type: object
       additionalProperties: false
-      required: [provider, model, priority, use_roles, credential]
+      required: [name, provider, model, priority, use_roles]
       description: |
-        The LLM service a parent lends the tenant it created, the tenant's roles
-        that may `use` it, and the service's credential.
+        An LLM service a tenant is lent by the tenant that created it, and the tenant's roles that may `use`
+        it. The lender declares a service of this name and provider itself, and the tenant uses it with the
+        lender's own credential, which is never copied into the tenant nor carried here.
       properties:
+        name:
+          type: string
+          description: The service's name, as a contract's `llm.services[].name`.
         provider:
           type: string
-          description: >-
-            The provider's id in the deployment's LLM registry. A provider the deployment did not install is
-            refused 422.
+          description: The provider's id in the deployment's LLM registry, the one the lender declares the service for.
         model:
           type: string
           minLength: 1
@@ -662,14 +672,65 @@ components:
           uniqueItems: true
           items:
             type: string
-          description: The tenant's roles granted `use` on the service. A name that is no role of the tenant is refused 422.
-        credential:
-          type: object
-          additionalProperties: true
+          description: The tenant's roles granted `use` on the service.
+    TenantDomain:
+      type: object
+      required: [domain, state, problem, records, certificate_expires_at, created_at]
+      additionalProperties: false
+      properties:
+        domain:
+          type: string
+        state:
+          type: string
+          enum: [pending_proof, pending_certificate, active]
           description: |
-            The credential route's body for the service's provider (`{ apiKey }`, and what else the provider
-            reads). OPEN, judged by the provider's credential schema on the tenant's runtime plane. Sent to the
-            tenant only: platform-api never logs, keeps or answers it.
+            `pending_proof`: its owner has not proven it. `pending_certificate`: proven, and its
+            certificate is being obtained. `active`: served.
+        problem:
+          type: [string, 'null']
+          enum: [proof_missing, proof_unreadable, held_by_another_tenant, not_pointed_here, certificate_refused, certificates_not_configured, null]
+          description: |
+            What the last check found in the way, or null. `proof_missing`: no `TXT` with this value.
+            `proof_unreadable`: the domain's DNS did not answer, or an `active` one leads here only in part. `held_by_another_tenant`: proven, and
+            another tenant's until it stops proving it. `not_pointed_here`: its `CNAME` does
+            not bring its traffic here. `certificate_refused`: the certificate authority refused one, and
+            it is asked again later. `certificates_not_configured`: the deployment has no authority. An
+            `active` domain with one is served, and will stop being unless it is solved; with
+            `proof_missing` or `not_pointed_here`, no sign-in returns to it meanwhile, and that problem stays
+            until a check finds the domain proven and every address of it here.
+        records:
+          type: array
+          description: The DNS records its owner publishes.
+          items:
+            type: object
+            required: [type, name, value]
+            additionalProperties: false
+            properties:
+              type:
+                type: string
+                enum: [TXT, CNAME]
+              name:
+                type: string
+              value:
+                type: string
+        certificate_expires_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the certificate it is served with expires; it is renewed well before. Null while it has none.
+        created_at:
+          type: string
+          format: date-time
+    TenantDomainsResponse:
+      type: object
+      required: [tenant_name, domains]
+      additionalProperties: false
+      properties:
+        tenant_name:
+          type: string
+        domains:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantDomain'
     CopyScope:
       type: string
       enum: [contract, data]
@@ -819,10 +880,10 @@ components:
           type: string
         kind:
           type: string
-          enum: [section, system]
+          enum: [section, runtime]
         target:
-          type: [string, "null"]
-          description: Section name for kind=section; null for kind=system.
+          type: string
+          description: Section name for kind=section; the runtime resource's path for kind=runtime.
         action:
           type: string
         reason:
@@ -1318,6 +1379,14 @@ paths:
         only while the tenant is being born (`contract.tenants.birth_ends_at`),
         so the call is refused once that window is over. A publish that waits
         for approvers imports nothing.
+
+        The contract replaces the tenant's bootstrap baseline only once the
+        tenant's owner has their `users` record: the record is written under the
+        baseline's grant of `users` to `admin`, and a contract in force before
+        it may grant none. The call waits a few seconds for that record, and
+        answers `503` while it is not there, for the caller to retry within the
+        birth window. A tenant whose owner is not exactly one person has no
+        record to wait for.
       security:
         - PlatformBearerAuth: []
         - PlatformClientBearerAuth: []
@@ -1376,7 +1445,8 @@ paths:
             Validation failed — a malformed `tenant_name` path parameter or
             body (`VALIDATION_FAILED`), or a tenant plane refused the document
             for good (`birth-setup-refused`): sending it again cannot pass, or the source is the tenant itself (`source-is-the-tenant`), or the
-            source's data is larger than an import accepts (`source-data-too-large`).
+            source's data is larger than an import accepts (`source-data-too-large`), or the data needs a tenant's one owner and the
+            source or the new tenant holds none or several (`owner-not-one-person`).
           content:
             application/json:
               schema:
@@ -1384,26 +1454,22 @@ paths:
         '503':
           description: |
             A tenant plane, or the platform's own signer or read, could not
-            answer. Nothing says the document is wrong: a retry may pass.
+            answer, or the tenant's owner has no `users` record yet (nothing was
+            published), or the tenant declares no `users` entity because its
+            bootstrap baseline did not land (re-publishing the baseline repairs
+            it). Nothing says the document is wrong: a retry may pass.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /platform/tenants/{tenant_name}/lent/llm-services/{name}:
-    put:
-      summary: Lend a tenant this tenant created an LLM service
-      operationId: platformLendLlmService
+  /platform/tenants/{tenant_name}/domains:
+    get:
+      summary: Read a tenant's custom domains
+      operationId: platformListTenantDomains
       description: |
-        The parent's door. The caller's credential acts for the tenant that created `tenant_name`, and
-        lends it an LLM service, the `use` grants of the tenant's roles named, and the service's
-        credential. The service and its grants are written as the PARENT's: the tenant reads and uses
-        them under those grants, but its own plane cannot change or remove them, nor remove a role a lent
-        grant names, and a copy of the tenant carries none of them. The move is recorded as a version of
-        the tenant's contract. The credential is written after the declaration, on the tenant's own
-        credential route, as the platform's parent principal (`platform@parent`) under a token that
-        attests that one credential. Not bounded to the tenant's birth. A set: sent again, it converges,
-        and a role no longer named loses its grant.
+        The domains the tenant is served at, or will be, besides its canonical host: where each stands
+        and the DNS records its owner publishes. For a tenant the caller created.
       security:
         - PlatformBearerAuth: []
         - PlatformClientBearerAuth: []
@@ -1411,13 +1477,72 @@ paths:
         - in: path
           name: tenant_name
           required: true
-          description: The tenant lent the service, one the caller's tenant created.
+          schema:
+            $ref: '#/components/schemas/TenantNameForm'
+        - in: header
+          name: X-Zarel-Correlation-Id
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The domains, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDomainsResponse'
+        '401':
+          description: Platform credential missing, expired, or of wrong class.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Not a tenant the caller created (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: A malformed `tenant_name` (`VALIDATION_FAILED`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: The domains could not be reached. A retry may pass.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /platform/tenants/{tenant_name}/domains/{domain}:
+    put:
+      summary: Add a custom domain to a tenant
+      operationId: platformAddTenantDomain
+      description: |
+        Claims `domain` for the tenant. The answer carries the DNS records its owner publishes: a `TXT`
+        that proves the domain is theirs and a `CNAME` that brings its traffic here. Once the proof is
+        found the domain is the tenant's, a certificate is obtained and renewed for it, and the tenant's
+        Desk and runtime API are served there. For as long as the domain is held it is checked again
+        that it is proven and that its name leads here: within a day of failing either, it stops being
+        served. A domain is one tenant's at a time; claiming it takes it from nobody, and another
+        tenant's claim waits while the holder proves it.
+
+        Idempotent: asked again for a domain the tenant has, it answers the domain as it stands.
+      security:
+        - PlatformBearerAuth: []
+        - PlatformClientBearerAuth: []
+      parameters:
+        - in: path
+          name: tenant_name
+          required: true
           schema:
             $ref: '#/components/schemas/TenantNameForm'
         - in: path
-          name: name
+          name: domain
           required: true
-          description: The service's name, as a contract's `llm.services[].name`.
+          description: The domain, a host name such as `agent.example.com`.
           schema:
             type: string
         - in: header
@@ -1426,15 +1551,19 @@ paths:
           schema:
             type: string
             format: uuid
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LendLlmServiceRequest'
       responses:
-        '204':
-          description: The service, its grants and its credential are lent.
+        '200':
+          description: The tenant already had the domain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDomain'
+        '201':
+          description: The domain was added, and waits for its proof.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantDomain'
         '401':
           description: Platform credential missing, expired, or of wrong class.
           content:
@@ -1442,37 +1571,39 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: The tenant is not one the caller's tenant created, or does not exist (`not_found`). Empty body.
+          description: Not a tenant the caller created (`not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: |
-            Conflict, named by `error.code` — the name is a service the tenant declared itself, which a
-            loan never takes (`tenant-owned`), or the tenant is suspended (`tenant-not-active`).
+          description: The tenant already has the most custom domains a tenant may have (`too-many-domains`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: |
-            A malformed path or body, a provider the deployment did not install, or a role that is no
-            role of the tenant (`VALIDATION_FAILED`), or the tenant's credential route refused the
-            credential for good (`lend-refused`); a service this request declared is then withdrawn, so a
-            refused loan leaves nothing.
+            A malformed `tenant_name` (`VALIDATION_FAILED`), a name that is not a lowercase host name of
+            at least three labels (`domain-invalid`), or one the deployment keeps for its own hosts
+            (`domain-reserved`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: A write could not be carried out. Nothing says the request is wrong; sent again, it converges.
+          description: The domains could not be reached. A retry may pass.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
-      summary: Withdraw an LLM service lent to a tenant this tenant created
-      operationId: platformWithdrawLlmService
+      summary: Remove a custom domain from a tenant
+      operationId: platformRemoveTenantDomain
       description: |
-        Withdraws what `PUT` lent: the credential first, then the service and its grants. The same
-        caller as `PUT`.
+        The domain stops being served within a minute, and its certificate's key is destroyed. The
+        tenant's canonical host is untouched. Idempotent: 204 whenever, afterwards, the tenant does not
+        have it.
       security:
         - PlatformBearerAuth: []
         - PlatformClientBearerAuth: []
@@ -1483,8 +1614,9 @@ paths:
           schema:
             $ref: '#/components/schemas/TenantNameForm'
         - in: path
-          name: name
+          name: domain
           required: true
+          description: The domain, a host name such as `agent.example.com`.
           schema:
             type: string
         - in: header
@@ -1495,7 +1627,7 @@ paths:
             format: uuid
       responses:
         '204':
-          description: The service is no longer lent.
+          description: The tenant does not have the domain.
         '401':
           description: Platform credential missing, expired, or of wrong class.
           content:
@@ -1503,31 +1635,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: |
-            The tenant is not one the caller's tenant created, or does not exist, or holds no service of
-            that name the caller's tenant lent it (`not_found`). Empty body.
-        '409':
-          description: |
-            Conflict, named by `error.code` — the name is a service the tenant declared itself
-            (`tenant-owned`), the tenant is suspended (`tenant-not-active`), or a conversation pinned to
-            the service is still active, so neither its credential nor the service is removed (`in-use`).
+          description: Not a tenant the caller created (`not_found`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          description: A malformed path (`VALIDATION_FAILED`), or the tenant's credential route refused the removal (`lend-refused`).
+          description: A malformed `tenant_name` (`VALIDATION_FAILED`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: A write could not be carried out. Sent again, it converges.
+          description: The domains could not be reached. A retry may pass.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-
   /platform/tenants/{tenant_name}/copy-grants/{grantee}/{scope}:
     put:
       summary: Grant a tenant the copy of this tenant's contract or data
@@ -1901,15 +2025,37 @@ paths:
             any write so nothing lands on it and nothing is revived, or the seed
             created the role and the owner marker never landed. Or the
             tenant is suspended (`tenant-not-active`): no version of its contract
-            can be recorded until it is reactivated.
+            can be recorded until it is reactivated. Or the new `llm_providers`
+            bound would leave outside it a service the tenant is lent
+            (`lent-service-outside-bound`): nothing is written, and
+            `error.lent_services` names each loan. A lifecycle `converge` moves the
+            bound and the loans together.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                allOf:
+                  - $ref: '#/components/schemas/ErrorResponse'
+                  - type: object
+                    properties:
+                      error:
+                        type: object
+                        properties:
+                          lent_services:
+                            type: array
+                            description: The loans outside the new bound. Present on `lent-service-outside-bound` alone.
+                            items:
+                              type: object
+                              additionalProperties: false
+                              required: [name, provider]
+                              properties:
+                                name:
+                                  type: string
+                                provider:
+                                  type: string
         '422':
           description: |
-            Validation failed — a tenant_name outside `TenantNameForm`, a malformed body, owner contract failing
-            parse/scope (`owner-contract-invalid`), or an empty envelope
+            Validation failed — a tenant_name outside `TenantNameForm`, a malformed body, bounds naming a provider
+            the deployment did not install, owner contract failing parse/scope (`owner-contract-invalid`), or an empty envelope
             (`owner-envelope-empty`, anti-lockout).
           content:
             application/json:
